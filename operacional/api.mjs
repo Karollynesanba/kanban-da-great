@@ -1,0 +1,91 @@
+import { openServerSession, validManagementToken } from './access.mjs';
+import { createStore } from './store.mjs';
+
+let currentStore;
+let expiry = 0;
+let opening;
+async function getStore() {
+  if (currentStore && Date.now() < expiry) return currentStore;
+  if (!opening) {
+    opening = openServerSession().then(({ client, admin, expiration }) => {
+      currentStore = createStore(client, admin);
+      expiry = Number(expiration ?? Date.now() / 1000 + 120) * 1000 - 60_000;
+      return currentStore;
+    }).finally(() => { opening = undefined; });
+  }
+  return opening;
+}
+
+const text = (value, size) => typeof value === 'string' && value.length > 0 && value.length <= size;
+const id = value => text(value, 180);
+const uuid = value => typeof value === 'string' && /^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(value);
+const object = value => value !== null && typeof value === 'object' && !Array.isArray(value);
+const natural = (value, max) => Number.isSafeInteger(value) && value >= 0 && value <= max;
+const noArgs = args => args.length === 0;
+const oneId = args => args.length === 1 && id(args[0]);
+const oneUUID = args => args.length === 1 && uuid(args[0]);
+const publicActions = {
+  listTasksPage: ([start, limit]) => natural(start, 200_000) && natural(limit, 100) && limit >= 1,
+  listTeam: noArgs,
+  config: noArgs,
+  getTask: oneId,
+  saveTask: ([next, previous]) => object(next) && id(next.id) && text(next.title, 500) &&
+    (!previous || (object(previous) && previous.id === next.id)),
+  deleteTask: oneId,
+  editChecklist: ([taskId, action, item, index]) => id(taskId) && object(item) && (
+    action === 'adicionar' ? text(item.t, 2000) :
+      ['marcar', 'remover'].includes(action) && uuid(item.id) && natural(index, 10000) &&
+      (action === 'remover' || typeof item.done === 'boolean')
+  ),
+  comment: ([taskId, value]) => id(taskId) && object(value) && uuid(value.id) && text(value.text, 12000),
+  prepareUpload: ([taskId, name, type, size, fileId]) => id(taskId) && text(name, 255) &&
+    ['application/pdf', 'text/csv'].includes(type) && natural(size, 20 * 1024 * 1024) && uuid(fileId),
+  finishUpload: oneUUID,
+  removeAttachment: oneUUID,
+  signDownload: oneUUID,
+  copyAttachments: ([source, destination]) => id(source) && id(destination) && source !== destination,
+  exportBoard: noArgs
+};
+const managementActions = {
+  saveConfig: ([config]) => object(config) && Array.isArray(config.tabs) && Array.isArray(config.cols) && Array.isArray(config.onbCols),
+  addMember: ([name]) => text(name, 100),
+  removeMember: oneUUID
+};
+const maxBody = 256 * 1024;
+const json = (data, status = 200) => Response.json(data, {
+  status,
+  headers: { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' }
+});
+
+export async function handleOperational(request, loadStore = getStore) {
+  if (request.method !== 'POST') return json({ error: 'Método indisponível.' }, 405);
+  if (request.headers.get('Origin') !== new URL(request.url).origin ||
+      request.headers.get('Content-Type')?.split(';')[0] !== 'application/json') {
+    return json({ error: 'Solicitação recusada.' }, 403);
+  }
+  if (Number(request.headers.get('Content-Length')) > maxBody) return json({ error: 'Dados acima do limite.' }, 413);
+  const bytes = await request.arrayBuffer().catch(() => null);
+  if (!bytes) return json({ error: 'Solicitação inválida.' }, 400);
+  if (bytes.byteLength > maxBody) return json({ error: 'Dados acima do limite.' }, 413);
+  let body;
+  try { body = JSON.parse(new TextDecoder().decode(bytes)); }
+  catch { return json({ error: 'Solicitação inválida.' }, 400); }
+
+  const { action, args, managementToken } = body ?? {};
+  if (typeof action !== 'string') return json({ error: 'Operação inválida.' }, 400);
+  if (action === 'permissions') return json({ data: { manage: validManagementToken(managementToken) } });
+  const manage = Object.hasOwn(managementActions, action);
+  const actions = manage ? managementActions : publicActions;
+  if (!Object.hasOwn(actions, action) || !Array.isArray(args) || !actions[action](args)) {
+    return json({ error: 'Operação inválida.' }, 400);
+  }
+  if (manage && !validManagementToken(managementToken)) return json({ error: 'Acesso de administração necessário.' }, 403);
+
+  try {
+    const store = await loadStore();
+    return json({ data: await store[action](...args) ?? null });
+  } catch (error) {
+    console.error('Quadro Operacional', action, error?.code || error?.name || 'erro');
+    return json({ error: 'Não foi possível concluir a operação no quadro.' }, 503);
+  }
+}

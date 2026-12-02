@@ -220,9 +220,6 @@ table.csv th{background:var(--accent-soft);position:sticky;top:0}
 .great-navigation { display:flex; flex-wrap:wrap; gap:8px; padding:10px 16px; border-bottom:1px solid var(--line); }
 .great-navigation a { color:#3730a3; padding:6px 12px; border-radius:6px; text-decoration:none; }
 .great-navigation a[aria-current] { background:#eef2ff; font-weight:700; }
-.gate form { display:grid; gap:10px; margin-top:8px; }
-.gate form label { font-weight:600; }
-.gate form input { min-width:0; width:100%; }
 #account { color:#fff; font-size:.875rem; }
 </style>
 </head>
@@ -242,7 +239,6 @@ table.csv th{background:var(--accent-soft);position:sticky;top:0}
     </div>
     <div class="actions">
       <span id="account"></span>
-      <button class="btn" id="logout" type="button" hidden>Sair</button>
       <button class="btn" id="exportBoard" type="button" hidden>Exportar JSON</button>
       <div class="me"><label for="meSel">Você:</label><select id="meSel"></select></div>
       <button class="btn" id="cfgBtn" type="button">Editar abas e colunas</button>
