@@ -2,7 +2,7 @@
   "name": "kanban-equipe",
   "private": true,
   "type": "module",
-  "engines": { "node": ">=24" },
+  "engines": { "node": "24.x" },
   "scripts": {
     "build": "node build.mjs",
     "start": "node --env-file-if-exists=.env local.mjs"

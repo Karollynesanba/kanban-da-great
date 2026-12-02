@@ -10,10 +10,15 @@ As tabelas de cartões e membros ficam no esquema `kanban_app`. As funções usa
 
 ## Abrir no computador
 
-1. Extraia o ZIP e abra a pasta extraída no PowerShell. Use Node.js 24 ou mais recente.
+1. Abra a pasta do projeto no PowerShell e use Node.js 24.
 2. Copie o arquivo de exemplo com `Copy-Item .env.example .env` e preencha `SUPABASE_URL` e `SUPABASE_SECRET_KEY` no arquivo `.env`. Mantenha esse arquivo no servidor ou no seu computador.
 3. Rode `npm start` e abra `http://127.0.0.1:8787/`.
 
 Para recuperar os dados do Kanban antigo, clique em **Exportar JSON** no arquivo HTML original. No site novo, clique em **Importar JSON** e selecione o arquivo exportado.
 
-O servidor local aceita conexões do próprio computador. Em uma hospedagem, use acesso privado para que só pessoas autorizadas possam abrir e editar o quadro. Configure a chave no gerenciador de segredos da hospedagem.
+## Publicar na Vercel
+
+1. Importe o repositório na Vercel. O arquivo `vercel.json` configura o build, a pasta publicada e os cabeçalhos de segurança.
+2. Ative **Vercel Authentication → All Deployments** em **Deployment Protection** para restringir o acesso ao quadro e à API, inclusive em produção.
+3. Em **Settings → Environment Variables**, cadastre `SUPABASE_URL` e `SUPABASE_SECRET_KEY` para **Production**. Use uma chave de servidor criada para o Kanban.
+4. Faça um novo deploy depois de salvar as variáveis e abra o endereço da Vercel.
