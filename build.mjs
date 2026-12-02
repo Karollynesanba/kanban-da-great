@@ -7,9 +7,10 @@ const target = new URL('./dist/server/', import.meta.url);
 mkdirSync(target, { recursive: true });
 writeFileSync(new URL('index.js', target), worker.replace('/* @HTML@ */ null', () => JSON.stringify(html)));
 
-const url = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '';
-const key = process.env.VITE_SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
-  process.env.SUPABASE_PUBLISHABLE_KEY ?? '';
+const setting = (...names) => names.map(name => process.env[name]?.trim()).find(Boolean) ?? '';
+const url = setting('VITE_SUPABASE_URL', 'SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL');
+const key = setting('VITE_SUPABASE_ANON_KEY', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_PUBLISHABLE_KEY',
+  'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY');
 if (key && !key.startsWith('sb_publishable_')) {
   let role;
   try { role = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()).role; } catch {}
