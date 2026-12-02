@@ -30,6 +30,9 @@
     position: sticky; top: 0; z-index: 5;
   }
   .toolbar strong { margin-right: 8px; }
+  .great-navigation { display: flex; flex-wrap: wrap; gap: 8px; padding: 10px 16px; background: #fff; border-bottom: 1px solid var(--line); }
+  .great-navigation a { color: #3730A3; padding: 6px 12px; border-radius: 6px; text-decoration: none; }
+  .great-navigation a[aria-current] { background: #EEF2FF; font-weight: 700; }
   #sync { margin: 10px 16px 0; min-height: 1.5em; color: var(--muted); }
   #sync[data-error] { color: var(--late); }
   .card button:focus-visible, .btn:focus-visible, .add:focus-visible { outline: 2px solid #4F46E5; outline-offset: 2px; }
@@ -173,6 +176,11 @@
 </style>
 </head>
 <body>
+
+<nav class="great-navigation" aria-label="Aplicativos GREAT">
+  <a href="/" aria-current="page">Kanban</a>
+  <a href="/operacional/">Quadro Operacional</a>
+</nav>
 
 <header class="toolbar" inert>
   <strong>Kanban de Equipe</strong>

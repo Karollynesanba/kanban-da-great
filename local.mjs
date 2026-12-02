@@ -1,7 +1,10 @@
 import { createServer } from 'node:http';
+import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
-import './build.mjs';
 const { default: worker } = await import('./dist/server/index.js');
+const vercel = JSON.parse(await readFile(new URL('./vercel.json', import.meta.url), 'utf8'));
+const operationalHeaders = vercel.headers.find(entry => entry.source === '/operacional/:path*').headers;
+const staticHeaders = Object.fromEntries(operationalHeaders.map(({ key, value }) => [key, value]));
 
 const host = '127.0.0.1';
 const port = Number(process.env.PORT ?? 8787);
@@ -17,7 +20,19 @@ const server = createServer(async (incoming, outgoing) => {
       outgoing.writeHead(403).end();
       return;
     }
-    const request = new Request(`http://${host}:${port}${incoming.url}`, {
+    const url = new URL(`http://${host}:${port}${incoming.url}`);
+    const pathname = url.pathname;
+    const isOperational = pathname === '/operacional' || pathname === '/operacional/';
+    const script = /^\/operacional\/(?:app|data|config|supabase)\.js$/.test(pathname);
+    if (incoming.method === 'GET' && (isOperational || script)) {
+      const localPath = isOperational ? './public/operacional/index.html' : './public' + pathname;
+      const content = await readFile(new URL(localPath, import.meta.url)).catch(() => null);
+      if (!content) return outgoing.writeHead(404).end();
+      const type = isOperational ? 'text/html' : 'text/javascript';
+      outgoing.writeHead(200, { ...staticHeaders, 'Content-Type': type + '; charset=utf-8' }).end(content);
+      return;
+    }
+    const request = new Request(url, {
       method: incoming.method,
       headers: incoming.headers,
       ...(incoming.method === 'GET' || incoming.method === 'HEAD'

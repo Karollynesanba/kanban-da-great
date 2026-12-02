@@ -7,6 +7,22 @@ const target = new URL('./dist/server/', import.meta.url);
 mkdirSync(target, { recursive: true });
 writeFileSync(new URL('index.js', target), worker.replace('/* @HTML@ */ null', () => JSON.stringify(html)));
 
-const publicDir = new URL('./public/', import.meta.url);
-mkdirSync(publicDir, { recursive: true });
-copyFileSync(source, new URL('index.html', publicDir));
+const url = process.env.VITE_SUPABASE_URL ?? process.env.SUPABASE_URL ?? '';
+const key = process.env.VITE_SUPABASE_ANON_KEY ?? process.env.VITE_SUPABASE_PUBLISHABLE_KEY ??
+  process.env.SUPABASE_PUBLISHABLE_KEY ?? '';
+if (key && !key.startsWith('sb_publishable_')) {
+  let role;
+  try { role = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()).role; } catch {}
+  if (role !== 'anon') throw new Error('VITE_SUPABASE_ANON_KEY deve conter apenas uma chave publicável ou anon.');
+}
+const dist = new URL('./public/', import.meta.url);
+const operational = new URL('operacional/', dist);
+mkdirSync(operational, { recursive: true });
+copyFileSync(source, new URL('index.html', dist));
+for (const filename of ['index.html', 'app.js', 'data.js']) {
+  copyFileSync(new URL('./operacional/' + filename, import.meta.url), new URL(filename, operational));
+}
+const sdk = new URL('./node_modules/@supabase/supabase-js/', import.meta.url);
+copyFileSync(new URL('dist/umd/supabase.js', sdk), new URL('supabase.js', operational));
+copyFileSync(new URL('LICENSE', sdk), new URL('supabase-license.txt', operational));
+writeFileSync(new URL('config.js', operational), 'export default ' + JSON.stringify({ url, key }) + ';\n');

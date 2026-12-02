@@ -1,0 +1,4 @@
+project_id = "great-unificado"
+
+[functions.attachment-worker]
+verify_jwt = false
