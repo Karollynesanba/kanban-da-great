@@ -51,7 +51,12 @@ async function supabase(env, name, parameters) {
     redirect: 'error',
     signal: AbortSignal.timeout(10000)
   });
-  if (!response.ok) throw new Error(`Supabase RPC ${name} retornou HTTP ${response.status}.`);
+  if (!response.ok) {
+    const detail = await response.json().catch(() => null);
+    const code = detail?.code;
+    const suffix = typeof code === 'string' && /^[A-Z0-9]{5,9}$/.test(code) ? ` (código ${code})` : '';
+    throw new Error(`Supabase RPC ${name} retornou HTTP ${response.status}${suffix}.`);
+  }
   return response.json();
 }
 

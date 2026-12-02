@@ -90,8 +90,8 @@ BEGIN
     RETURN NULL;
   END IF;
 
-  DELETE FROM kanban_app.cartoes;
-  DELETE FROM kanban_app.membros;
+  DELETE FROM kanban_app.cartoes WHERE ordem > 0;
+  DELETE FROM kanban_app.membros WHERE ordem > 0;
 
   INSERT INTO kanban_app.membros (nome, ordem)
   SELECT item.nome, item.pos
