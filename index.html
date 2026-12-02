@@ -1,0 +1,772 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Kanban de Equipe</title>
+<style>
+  :root {
+    --bg: #FAFAFA;
+    --line: #E5E7EB;
+    --text: #1F2937;
+    --muted: #6B7280;
+    --late: #DC2626;
+    --soon: #B45309;
+    --ok: #15803D;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0;
+    font-family: system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+    background: var(--bg);
+    color: var(--text);
+    font-size: 14px;
+  }
+
+  /* ---------- Barra superior ---------- */
+  .toolbar {
+    display: flex; flex-wrap: wrap; gap: 8px; align-items: center;
+    padding: 12px 16px; background: #fff; border-bottom: 1px solid var(--line);
+    position: sticky; top: 0; z-index: 5;
+  }
+  .toolbar strong { margin-right: 8px; }
+  #sync { margin: 10px 16px 0; min-height: 1.5em; color: var(--muted); }
+  #sync[data-error] { color: var(--late); }
+  .card:focus-visible, .btn:focus-visible, .add:focus-visible { outline: 2px solid #4F46E5; outline-offset: 2px; }
+  .spacer { flex: 1; }
+  .toolbar input[type=search], .toolbar select, input, select, textarea {
+    font: inherit; padding: 7px 10px; border: 1px solid #D1D5DB; border-radius: 8px; background: #fff; color: var(--text);
+  }
+
+  /* ---------- Botões ---------- */
+  .btn {
+    font: inherit; padding: 7px 14px; border: 1px solid #D1D5DB; background: #fff;
+    border-radius: 8px; cursor: pointer; color: var(--text);
+  }
+  .btn:hover { background: #F3F4F6; }
+  .btn-primary { background: #4F46E5; color: #fff; border-color: #4F46E5; }
+  .btn-primary:hover { background: #4338CA; }
+  .btn-danger { color: var(--late); border-color: #FCA5A5; }
+  .btn.sm { padding: 4px 8px; font-size: 12px; }
+
+  /* ---------- Quadros ---------- */
+  #board { padding: 8px 16px 24px; }
+  .board {
+    background: #fff; border: 1px solid var(--line); border-radius: 14px;
+    padding: 16px 20px; margin: 12px 0;
+  }
+  .board-title {
+    display: flex; align-items: center; gap: 8px;
+    font-weight: 700; text-transform: uppercase; font-size: 15px; margin-bottom: 14px;
+  }
+  .ico { display: inline-flex; }
+  .ico svg { width: 20px; height: 20px; }
+
+  .admin { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; }
+  .group { min-width: 0; }
+  .group-title {
+    text-align: center; font-weight: 600; margin-bottom: 12px;
+    display: flex; flex-direction: column; align-items: center; gap: 4px;
+  }
+  .group-title .ico svg { width: 18px; height: 18px; }
+
+  /* ---------- Colunas ---------- */
+  .cols {
+    display: grid; grid-template-columns: repeat(4, minmax(200px, 1fr));
+    gap: 16px; overflow-x: auto; padding-bottom: 4px;
+  }
+  .cols.compact { grid-template-columns: repeat(4, minmax(150px, 1fr)); gap: 10px; }
+  .col { display: flex; flex-direction: column; min-width: 0; }
+  .col-bar { height: 4px; border-radius: 2px; }
+  .col-head {
+    display: flex; justify-content: space-between; align-items: center;
+    font-size: 13px; font-weight: 500; color: #374151; margin: 8px 2px 10px;
+  }
+  .count {
+    background: #F3F4F6; color: var(--muted); border-radius: 999px;
+    padding: 1px 8px; font-size: 12px; font-weight: 600;
+  }
+  .col-body {
+    display: flex; flex-direction: column; gap: 8px; flex: 1; min-height: 80px;
+    border-radius: 8px; padding: 4px; transition: background .15s;
+  }
+  .col.drop .col-body { background: #EEF2FF; outline: 2px dashed #A5B4FC; }
+
+  /* ---------- Cards ---------- */
+  .card {
+    background: #fff; border: 1px solid var(--line);
+    border-left: 4px solid var(--accent, #CBD5E1);
+    border-radius: 8px; padding: 10px 12px;
+    box-shadow: 0 1px 2px rgba(0,0,0,.05);
+    cursor: grab; touch-action: none; user-select: none;
+  }
+  .card-title { font-weight: 600; margin-bottom: 4px; word-break: break-word; }
+  .card-desc {
+    color: var(--muted); font-size: 12px; margin-bottom: 6px; white-space: pre-wrap;
+    display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
+  }
+  .card-foot {
+    display: flex; justify-content: space-between; align-items: center;
+    gap: 6px; margin-top: 6px; font-size: 12px; flex-wrap: wrap;
+  }
+  .due { padding: 2px 8px; border-radius: 999px; font-size: 11px; font-weight: 600; }
+  .due.late { background: #FEE2E2; color: var(--late); }
+  .due.soon { background: #FEF3C7; color: var(--soon); }
+  .due.ok { background: #DCFCE7; color: var(--ok); }
+  .owner { display: flex; align-items: center; gap: 6px; color: var(--muted); }
+  .avatar {
+    width: 24px; height: 24px; border-radius: 50%; color: #fff; flex-shrink: 0;
+    display: inline-flex; align-items: center; justify-content: center;
+    font-size: 10px; font-weight: 700;
+  }
+  .add {
+    margin-top: 8px; background: none; border: 1px dashed #CBD5E1; border-radius: 8px;
+    padding: 6px; color: var(--muted); cursor: pointer; width: 100%; font: inherit;
+  }
+  .add:hover { background: #F9FAFB; }
+  .dragging { opacity: .35; }
+  .ghost {
+    position: fixed; pointer-events: none; z-index: 50; opacity: .95;
+    transform: rotate(2deg); box-shadow: 0 10px 25px rgba(0,0,0,.2);
+  }
+
+  /* ---------- Modal ---------- */
+  .modal-bg {
+    position: fixed; inset: 0; background: rgba(0,0,0,.4);
+    display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px;
+  }
+  .modal-bg.open { display: flex; }
+  .modal {
+    background: #fff; border-radius: 12px; padding: 20px;
+    width: min(500px, 100%); max-height: 90vh; overflow: auto;
+  }
+  .modal h3 { margin: 0 0 14px; }
+  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
+  .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
+  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; align-items: center; }
+  .hint { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
+  .addrow { display: flex; gap: 8px; }
+  .addrow input { flex: 1; }
+  .mlist { list-style: none; padding: 0; margin: 12px 0; }
+  .mlist li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  .mlist li .name { flex: 1; }
+
+  @media (max-width: 900px) {
+    .admin { grid-template-columns: 1fr; }
+  }
+  @media (max-width: 600px) {
+    .grid2 { grid-template-columns: 1fr; }
+  }
+</style>
+</head>
+<body>
+
+<header class="toolbar" inert>
+  <strong>Kanban de Equipe</strong>
+  <input type="search" id="f-q" aria-label="Buscar cartões" placeholder="Buscar cartões…">
+  <select id="f-owner" aria-label="Filtrar por responsável"></select>
+  <select id="f-due" aria-label="Filtrar por prazo">
+    <option value="">Todos os prazos</option>
+    <option value="late">Atrasado</option>
+    <option value="soon">Vence em breve</option>
+    <option value="ok">No prazo</option>
+    <option value="none">Sem prazo</option>
+  </select>
+  <span class="spacer"></span>
+  <button class="btn" id="btn-members">Membros</button>
+  <button class="btn" id="btn-export">Exportar JSON</button>
+  <button class="btn" id="btn-import">Importar JSON</button>
+  <input type="file" id="file-import" accept="application/json" hidden>
+</header>
+
+<p id="sync" role="status">Carregando o quadro…</p>
+<main id="board" inert></main>
+
+<div class="modal-bg" id="modal-bg">
+  <div class="modal" id="modal"></div>
+</div>
+
+<script>
+/* =========================================================
+   Configuração visual e estrutural
+   ========================================================= */
+
+// Cores das faixas por status
+const C = {
+  backlog: '#8B8BA7',
+  progresso: '#E8893A',
+  pendente: '#E0476B',
+  concluido: '#8CC63F'
+};
+
+// Colunas por tipo de quadro. "final" = coluna de conclusão (sem indicador de prazo).
+const COLS_OP = [
+  { id: 'backlog', t: 'Backlog', c: C.backlog },
+  { id: 'atend',   t: 'Em atendimento', c: C.progresso },
+  { id: 'pend',    t: 'Pendente', c: C.pendente },
+  { id: 'solv',    t: 'Solucionado', c: C.concluido, final: true }
+];
+const COLS_COM = [
+  { id: 'backlog', t: 'Backlog', c: C.backlog },
+  { id: 'neg',     t: 'Negociação', c: C.progresso },
+  { id: 'pend',    t: 'Pendente', c: C.pendente },
+  { id: 'fech',    t: 'Fechado', c: C.concluido, final: true }
+];
+
+// Seções (cada uma é um quadro de colunas independente)
+const SECTIONS = {
+  op:  { title: 'Kanban 1 — Operacional', icon: 'clip',   cols: COLS_OP },
+  com: { title: 'Kanban 2 — Comercial',   icon: 'hand',   cols: COLS_COM },
+  mkt: { title: 'MKT',                    icon: 'mega',   cols: COLS_OP },
+  jur: { title: 'Jurídico',               icon: 'scale',  cols: COLS_OP },
+  fin: { title: 'Financeiro',             icon: 'wallet', cols: COLS_OP }
+};
+
+// Layout da página: cada bloco é um quadro. Quadros com mais de uma seção são agrupados lado a lado.
+const BOARD_LAYOUT = [
+  { title: 'Kanban 1 — Operacional',    icon: 'clip', color: '#3B82F6', secs: ['op'] },
+  { title: 'Kanban 2 — Comercial',      icon: 'hand', color: '#16A34A', secs: ['com'] },
+  { title: 'Kanban 3 — Administrativo', icon: 'case', color: '#7C3AED', secs: ['mkt', 'jur', 'fin'] }
+];
+
+// Ícones SVG (traço, herdam a cor do texto)
+const ICONS = {
+  clip:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6M9 15h6"/></svg>',
+  hand:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11l5-5h4l2 2 3-1 6 4-3 4-3-1-2 2-3-1-3 2-3-3z"/></svg>',
+  case:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 13h18"/></svg>',
+  mega:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 10v4h4l8 4V6L7 10H3z"/><path d="M19 9v6"/></svg>',
+  scale:  '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v18M6 21h12M5 7h14M5 7l-3 6h6zM19 7l-3 6h6z"/></svg>',
+  wallet: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="6" width="18" height="14" rx="2"/><path d="M3 10h18M16 15h2"/></svg>'
+};
+
+/* =========================================================
+   Utilidades
+   ========================================================= */
+
+const $ = s => document.querySelector(s);
+
+// Escapa HTML para evitar injeção ao montar strings
+function esc(s) {
+  return String(s ?? '').replace(/[&<>"']/g, c => (
+    { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]
+  ));
+}
+
+function uid() {
+  return Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
+}
+
+// Cor estável derivada do nome do responsável
+function colorFor(name) {
+  if (!name) return '#CBD5E1';
+  let h = 0;
+  for (const ch of name) h = (h * 31 + ch.charCodeAt(0)) % 360;
+  return `hsl(${h} 55% 45%)`;
+}
+
+function initials(name) {
+  return name.trim().split(/\s+/).slice(0, 2).map(p => p[0]).join('').toUpperCase();
+}
+
+// Data local no formato AAAA-MM-DD
+function isoDate(d) {
+  return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+}
+
+function fmtDate(iso) {
+  const [y, m, d] = iso.split('-');
+  return `${d}/${m}/${y}`;
+}
+
+function startOfToday() {
+  const t = new Date();
+  return new Date(t.getFullYear(), t.getMonth(), t.getDate());
+}
+
+function findColumn(sec, colId) {
+  return SECTIONS[sec] && SECTIONS[sec].cols.find(c => c.id === colId);
+}
+
+// Situação do prazo: late | soon | ok | null (sem prazo ou coluna final)
+function dueInfo(card) {
+  if (!card.due) return null;
+  const col = findColumn(card.sec, card.col);
+  if (!col || col.final) return null;
+
+  const [y, m, d] = card.due.split('-').map(Number);
+  const diff = Math.round((new Date(y, m - 1, d) - startOfToday()) / 864e5);
+
+  if (diff < 0)  return { status: 'late', cls: 'late', label: `Atrasado · ${fmtDate(card.due)}` };
+  if (diff === 0) return { status: 'soon', cls: 'soon', label: 'Vence hoje' };
+  if (diff === 1) return { status: 'soon', cls: 'soon', label: 'Vence amanhã' };
+  if (diff === 2) return { status: 'soon', cls: 'soon', label: 'Vence em 2 dias' };
+  return { status: 'ok', cls: 'ok', label: fmtDate(card.due) };
+}
+
+/* =========================================================
+   Estado e persistência
+   ========================================================= */
+
+
+let state = { cards: [], members: [] };
+let revision = 0;
+let ready = false;
+let writing = false;
+
+function status(message, error = false) {
+  $('#sync').textContent = message;
+  $('#sync').toggleAttribute('data-error', error);
+}
+
+function lockUI(locked) {
+  for (const selector of ['.toolbar', '#board', '#modal-bg']) {
+    $(selector).inert = locked;
+  }
+}
+
+async function load() {
+  try {
+    const response = await fetch('/api/board', { cache: 'no-store' });
+    if (!response.ok) throw new Error();
+    const { revision: currentRevision, ...currentState } = await response.json();
+    revision = currentRevision;
+    state = currentState;
+    ready = true;
+    render();
+    status(!state.cards.length && !state.members.length
+      ? 'Quadro vazio. Adicione um cartão ou importe um arquivo JSON.'
+      : 'Quadro atualizado.');
+  } catch {
+    ready = false;
+    status('Não foi possível carregar o quadro. Recarregue a página para tentar novamente.', true);
+  }
+  lockUI(!ready);
+}
+
+async function commit(next) {
+  if (!ready || writing) return false;
+  writing = true;
+  lockUI(true);
+  status('Salvando…');
+  try {
+    const response = await fetch('/api/board', {
+      method: 'PUT',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ ...next, revision })
+    });
+    const { revision: savedRevision, error, ...saved } = await response.json();
+    if (response.status === 409) {
+      alert(error);
+      closeModal();
+      await load();
+      return false;
+    }
+    if (!response.ok) throw new Error(error);
+    state = saved;
+    revision = savedRevision;
+    render();
+    status('Alterações salvas.');
+    return true;
+  } catch (error) {
+    status('Alteração não confirmada.', true);
+    alert(error instanceof TypeError || error instanceof SyntaxError
+      ? 'Não foi possível confirmar a gravação. Tente novamente.'
+      : error.message);
+    return false;
+  } finally {
+    writing = false;
+    lockUI(!ready);
+  }
+}
+
+/* =========================================================
+   Filtros
+   ========================================================= */
+
+function matches(card) {
+  const q = $('#f-q').value.trim().toLowerCase();
+  const owner = $('#f-owner').value;
+  const due = $('#f-due').value;
+
+  if (q && !(card.title + ' ' + card.desc).toLowerCase().includes(q)) return false;
+
+  if (owner === '__none') {
+    if (card.owner) return false;
+  } else if (owner && card.owner !== owner) {
+    return false;
+  }
+
+  const di = dueInfo(card);
+  const status = di ? di.status : 'none';
+  if (due && status !== due) return false;
+
+  return true;
+}
+
+function refreshOwnerFilter() {
+  const sel = $('#f-owner');
+  const cur = sel.value;
+  sel.innerHTML =
+    '<option value="">Todos os responsáveis</option>' +
+    '<option value="__none">Sem responsável</option>' +
+    state.members.map(m => `<option value="${esc(m)}">${esc(m)}</option>`).join('');
+  sel.value = [...sel.options].some(o => o.value === cur) ? cur : '';
+}
+
+/* =========================================================
+   Renderização
+   ========================================================= */
+
+function cardHTML(k) {
+  const di = dueInfo(k);
+  const accent = colorFor(k.owner);
+  const ownerHTML = k.owner
+    ? `<span class="avatar" style="background:${accent}">${esc(initials(k.owner))}</span>${esc(k.owner)}`
+    : '<span style="color:#9CA3AF">Sem responsável</span>';
+
+  return `
+    <div class="card" role="button" tabindex="0" data-id="${esc(k.id)}" style="--accent:${accent}">
+      <div class="card-title">${esc(k.title)}</div>
+      ${k.desc ? `<div class="card-desc">${esc(k.desc)}</div>` : ''}
+      <div class="card-foot">
+        ${di ? `<span class="due ${di.cls}">${esc(di.label)}</span>` : '<span></span>'}
+        <span class="owner">${ownerHTML}</span>
+      </div>
+    </div>`;
+}
+
+function colHTML(sec, c) {
+  const list = state.cards.filter(k => k.sec === sec && k.col === c.id && matches(k));
+  return `
+    <div class="col" data-sec="${sec}" data-col="${c.id}">
+      <div class="col-bar" style="background:${c.c}"></div>
+      <div class="col-head"><span>${esc(c.t)}</span><span class="count">${list.length}</span></div>
+      <div class="col-body">${list.map(cardHTML).join('')}</div>
+      <button class="add" data-add="${sec}|${c.id}">+ Adicionar</button>
+    </div>`;
+}
+
+function sectionHTML(sec, grouped) {
+  const S = SECTIONS[sec];
+  const cols = `<div class="cols${grouped ? ' compact' : ''}">${S.cols.map(c => colHTML(sec, c)).join('')}</div>`;
+  if (!grouped) return cols;
+  return `
+    <div class="group">
+      <div class="group-title"><span class="ico">${ICONS[S.icon]}</span>${esc(S.title)}</div>
+      ${cols}
+    </div>`;
+}
+
+function render() {
+  refreshOwnerFilter();
+  $('#board').innerHTML = BOARD_LAYOUT.map(b => {
+    const grouped = b.secs.length > 1;
+    return `
+      <section class="board">
+        <div class="board-title">
+          <span class="ico" style="color:${b.color}">${ICONS[b.icon]}</span>${esc(b.title)}
+        </div>
+        <div class="${grouped ? 'admin' : ''}">
+          ${b.secs.map(s => sectionHTML(s, grouped)).join('')}
+        </div>
+      </section>`;
+  }).join('');
+}
+
+/* =========================================================
+   Modais: card e membros
+   ========================================================= */
+
+function openModal(html) {
+  $('#modal').innerHTML = html;
+  $('#modal-bg').classList.add('open');
+}
+
+function closeModal() {
+  $('#modal-bg').classList.remove('open');
+}
+
+// Abre o formulário de card (novo ou edição)
+function openCard(id, sec, col) {
+  const existing = id ? state.cards.find(c => c.id === id) : null;
+  if (!ready || writing || (id && !existing)) return;
+  const cur = existing || { sec, col, title: '', desc: '', owner: '', due: '' };
+  const S = SECTIONS[cur.sec];
+
+  const colOpts = S.cols.map(c =>
+    `<option value="${c.id}" ${c.id === cur.col ? 'selected' : ''}>${esc(c.t)}</option>`).join('');
+  const ownerOpts = '<option value="">— Sem responsável —</option>' +
+    state.members.map(m =>
+      `<option value="${esc(m)}" ${m === cur.owner ? 'selected' : ''}>${esc(m)}</option>`).join('');
+
+  openModal(`
+    <h3>${existing ? 'Editar card' : 'Novo card'}</h3>
+    <form id="card-form">
+      <div class="field">
+        <label for="card-title">Título *</label>
+        <input id="card-title" name="title" required maxlength="140" value="${esc(cur.title)}">
+      </div>
+      <div class="field">
+        <label for="card-desc">Descrição</label>
+        <textarea id="card-desc" name="desc" rows="3">${esc(cur.desc)}</textarea>
+      </div>
+      <div class="grid2">
+        <div class="field">
+          <label for="card-owner">Responsável</label>
+          <select id="card-owner" name="owner">${ownerOpts}</select>
+        </div>
+        <div class="field">
+          <label for="card-due">Prazo</label>
+          <input id="card-due" type="date" name="due" value="${esc(cur.due)}">
+        </div>
+      </div>
+      <div class="field">
+        <label for="card-col">Coluna</label>
+        <select id="card-col" name="col">${colOpts}</select>
+      </div>
+      <div class="row">
+        ${existing ? '<button type="button" class="btn btn-danger" id="btn-del">Excluir</button>' : ''}
+        <span class="spacer"></span>
+        <button type="button" class="btn" id="btn-cancel">Cancelar</button>
+        <button type="submit" class="btn btn-primary">Salvar</button>
+      </div>
+    </form>`);
+
+  const form = $('#card-form');
+  $('#btn-cancel').onclick = closeModal;
+
+  if (existing) {
+    $('#btn-del').onclick = async () => {
+      if (!confirm('Excluir este card?')) return;
+      const cards = state.cards.filter(c => c.id !== existing.id);
+      if (await commit({ ...state, cards })) closeModal();
+    };
+  }
+
+  form.onsubmit = async e => {
+    e.preventDefault();
+    const fd = new FormData(form);
+    const data = {
+      title: fd.get('title').trim(),
+      desc: fd.get('desc').trim(),
+      owner: fd.get('owner'),
+      due: fd.get('due') || '',
+      col: fd.get('col')
+    };
+    if (!data.title) return;
+
+    const cards = existing
+      ? state.cards.map(card => card.id === existing.id ? { ...card, ...data } : card)
+      : [...state.cards, { id: uid(), sec: cur.sec, ...data }];
+    if (await commit({ ...state, cards })) closeModal();
+  };
+
+  setTimeout(() => form.elements.title.focus(), 0);
+}
+
+// Painel de cadastro de responsáveis
+function openMembers() {
+  const list = state.members.length
+    ? state.members.map(m => `
+        <li>
+          <span class="avatar" style="background:${colorFor(m)}">${esc(initials(m))}</span>
+          <span class="name">${esc(m)}</span>
+          <button class="btn sm btn-danger" data-rm="${esc(m)}">Remover</button>
+        </li>`).join('')
+    : '<li class="hint">Nenhum membro cadastrado.</li>';
+
+  openModal(`
+    <h3>Membros</h3>
+    <p class="hint">Responsáveis que podem ser delegados nos cards.</p>
+    <form id="mem-form" class="addrow">
+      <input name="nome" aria-label="Nome do responsável" placeholder="Nome do responsável" maxlength="40" required>
+      <button type="submit" class="btn btn-primary">Adicionar</button>
+    </form>
+    <ul class="mlist">${list}</ul>
+    <div class="row"><button class="btn" id="btn-close">Fechar</button></div>`);
+
+  $('#mem-form').onsubmit = async e => {
+    e.preventDefault();
+    const nome = e.currentTarget.elements.nome.value.trim();
+    if (!nome) return;
+    if (state.members.includes(nome)) {
+      alert('Este membro já está cadastrado.');
+      return;
+    }
+    const members = [...state.members, nome];
+    if (await commit({ ...state, members })) openMembers();
+  };
+
+  document.querySelectorAll('[data-rm]').forEach(btn => {
+    btn.onclick = async () => {
+      const nome = btn.dataset.rm;
+      if (!confirm(`Remover ${nome}? Os cards dele ficarão sem responsável.`)) return;
+      const members = state.members.filter(m => m !== nome);
+      const cards = state.cards.map(card => card.owner === nome ? { ...card, owner: '' } : card);
+      if (await commit({ members, cards })) openMembers();
+    };
+  });
+
+  $('#btn-close').onclick = closeModal;
+}
+
+/* =========================================================
+   Arrastar e soltar (mouse e toque, via Pointer Events)
+   ========================================================= */
+
+let drag = null;   // { id, el, x, y, active, offX, offY, ghost }
+
+function startDrag(e) {
+  drag.active = true;
+  const r = drag.el.getBoundingClientRect();
+  drag.offX = e.clientX - r.left;
+  drag.offY = e.clientY - r.top;
+
+  const ghost = drag.el.cloneNode(true);
+  ghost.classList.add('ghost');
+  ghost.style.width = r.width + 'px';
+  document.body.appendChild(ghost);
+  drag.ghost = ghost;
+  drag.el.classList.add('dragging');
+}
+
+function moveGhost(e) {
+  drag.ghost.style.left = (e.clientX - drag.offX) + 'px';
+  drag.ghost.style.top = (e.clientY - drag.offY) + 'px';
+}
+
+// Coluna sob o ponteiro (ignorando o próprio fantasma)
+function columnUnder(e) {
+  drag.ghost.style.display = 'none';
+  const under = document.elementFromPoint(e.clientX, e.clientY);
+  drag.ghost.style.display = '';
+  return under ? under.closest('.col') : null;
+}
+
+function highlightDrop(e) {
+  const col = columnUnder(e);
+  const card = state.cards.find(c => c.id === drag.id);
+  const valid = col && card && col.dataset.sec === card.sec ? col : null;
+  document.querySelectorAll('.col.drop').forEach(c => { if (c !== valid) c.classList.remove('drop'); });
+  if (valid) valid.classList.add('drop');
+  drag.target = valid;
+}
+
+function cleanupDrag() {
+  if (drag && drag.ghost) drag.ghost.remove();
+  document.querySelectorAll('.dragging, .col.drop').forEach(el => el.classList.remove('dragging', 'drop'));
+}
+
+function endDrag(e) {
+  const col = drag.target;
+  cleanupDrag();
+  const card = state.cards.find(c => c.id === drag.id);
+  if (card && col && col.dataset.col !== card.col) {
+    const cards = state.cards.map(item => item.id === card.id ? { ...item, col: col.dataset.col } : item);
+    void commit({ ...state, cards });
+  } else {
+    render();
+  }
+}
+
+/* =========================================================
+   Inicialização
+   ========================================================= */
+
+// Cards: clique abre edição; arrastar move
+$('#board').addEventListener('pointerdown', e => {
+  const el = e.target.closest('.card');
+  if (!el || e.button !== 0) return;
+  drag = { id: el.dataset.id, el, x: e.clientX, y: e.clientY, active: false };
+});
+
+window.addEventListener('pointermove', e => {
+  if (!drag) return;
+  if (!drag.active) {
+    if (Math.hypot(e.clientX - drag.x, e.clientY - drag.y) < 6) return;
+    startDrag(e);
+  }
+  moveGhost(e);
+  highlightDrop(e);
+});
+
+window.addEventListener('pointerup', e => {
+  if (!drag) return;
+  const d = drag;
+  if (!d.active) {
+    drag = null;
+    openCard(d.id);
+    return;
+  }
+  endDrag(e);
+  drag = null;
+});
+
+window.addEventListener('pointercancel', () => {
+  if (drag && drag.active) cleanupDrag();
+  drag = null;
+});
+
+$('#board').addEventListener('keydown', e => {
+  const card = e.target.closest('.card');
+  if (!card || (e.key !== 'Enter' && e.key !== ' ')) return;
+  e.preventDefault();
+  openCard(card.dataset.id);
+});
+
+// Botão "+ Adicionar" de cada coluna
+$('#board').addEventListener('click', e => {
+  const btn = e.target.closest('[data-add]');
+  if (!btn) return;
+  const [sec, col] = btn.dataset.add.split('|');
+  openCard(null, sec, col);
+});
+
+// Barra superior
+$('#f-q').addEventListener('input', render);
+$('#f-owner').addEventListener('change', render);
+$('#f-due').addEventListener('change', render);
+$('#btn-members').onclick = openMembers;
+
+$('#btn-export').onclick = () => {
+  const blob = new Blob([JSON.stringify(state, null, 2)], { type: 'application/json' });
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = `kanban-${isoDate(new Date())}.json`;
+  a.click();
+  setTimeout(() => URL.revokeObjectURL(a.href), 1000);
+};
+
+$('#btn-import').onclick = () => $('#file-import').click();
+
+$('#file-import').onchange = async e => {
+  const file = e.target.files[0];
+  if (!file) return;
+  try {
+    const data = JSON.parse(await file.text());
+    if (!Array.isArray(data?.cards) || !Array.isArray(data?.members)) throw new Error('formato');
+    if ((state.cards.length || state.members.length) &&
+        !confirm('A importação substituirá os cartões e membros atuais. Continuar?')) return;
+    if (await commit({ members: data.members, cards: data.cards })) {
+      status('Dados importados com sucesso.');
+    }
+  } catch (err) {
+    alert('Arquivo inválido. Use um JSON exportado por este kanban.');
+  } finally {
+    e.target.value = '';
+  }
+};
+
+// Fechar modal: clique no fundo ou Esc
+$('#modal-bg').addEventListener('click', e => {
+  if (e.target.id === 'modal-bg') closeModal();
+});
+document.addEventListener('keydown', e => {
+  if (e.key === 'Escape' && !writing) closeModal();
+});
+
+void load();
+</script>
+</body>
+</html>
