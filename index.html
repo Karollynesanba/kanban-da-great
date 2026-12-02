@@ -32,7 +32,7 @@
   .toolbar strong { margin-right: 8px; }
   #sync { margin: 10px 16px 0; min-height: 1.5em; color: var(--muted); }
   #sync[data-error] { color: var(--late); }
-  .card:focus-visible, .btn:focus-visible, .add:focus-visible { outline: 2px solid #4F46E5; outline-offset: 2px; }
+  .card button:focus-visible, .btn:focus-visible, .add:focus-visible { outline: 2px solid #4F46E5; outline-offset: 2px; }
   .spacer { flex: 1; }
   .toolbar input[type=search], .toolbar select, input, select, textarea {
     font: inherit; padding: 7px 10px; border: 1px solid #D1D5DB; border-radius: 8px; background: #fff; color: var(--text);
@@ -100,7 +100,18 @@
     box-shadow: 0 1px 2px rgba(0,0,0,.05);
     cursor: grab; touch-action: none; user-select: none;
   }
-  .card-title { font-weight: 600; margin-bottom: 4px; word-break: break-word; }
+  .card-header { display: flex; align-items: flex-start; justify-content: space-between; gap: 6px; margin-bottom: 4px; }
+  .card-title {
+    min-width: 0; margin: 0; padding: 5px 0; border: 0; background: none;
+    font: inherit; font-weight: 600; text-align: start; color: inherit; overflow-wrap: anywhere; cursor: inherit;
+  }
+  .card-delete {
+    display: grid; place-items: center; flex: 0 0 34px; height: 34px;
+    padding: 0; border: 1px solid transparent; border-radius: 6px;
+    background: transparent; color: var(--muted); cursor: pointer;
+  }
+  .card-delete:hover { background: #FEE2E2; color: var(--late); }
+  .card-delete svg { width: 18px; height: 18px; }
   .card-desc {
     color: var(--muted); font-size: 12px; margin-bottom: 6px; white-space: pre-wrap;
     display: -webkit-box; -webkit-line-clamp: 2; -webkit-box-orient: vertical; overflow: hidden;
@@ -232,6 +243,7 @@ const BOARD_LAYOUT = [
 
 // Ícones SVG (traço, herdam a cor do texto)
 const ICONS = {
+  trash:  '<svg aria-hidden="true" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 6h18M9 6V3h6v3m4 0-1 15H6L5 6m5 4v7m4-7v7"/></svg>',
   clip:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V3h6v1"/><path d="M9 11h6M9 15h6"/></svg>',
   hand:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M2 11l5-5h4l2 2 3-1 6 4-3 4-3-1-2 2-3-1-3 2-3-3z"/></svg>',
   case:   '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="3" y="7" width="18" height="13" rx="2"/><path d="M9 7V5h6v2M3 13h18"/></svg>',
@@ -426,14 +438,19 @@ function cardHTML(k) {
     : '<span style="color:#9CA3AF">Sem responsável</span>';
 
   return `
-    <div class="card" role="button" tabindex="0" data-id="${esc(k.id)}" style="--accent:${accent}">
-      <div class="card-title">${esc(k.title)}</div>
+    <article class="card" data-id="${esc(k.id)}" style="--accent:${accent}">
+      <div class="card-header">
+        <button type="button" class="card-title">${esc(k.title)}</button>
+        <button type="button" class="card-delete" aria-label="Excluir cartão: ${esc(k.title)}" title="Excluir cartão">
+          ${ICONS.trash}
+        </button>
+      </div>
       ${k.desc ? `<div class="card-desc">${esc(k.desc)}</div>` : ''}
       <div class="card-foot">
         ${di ? `<span class="due ${di.cls}">${esc(di.label)}</span>` : '<span></span>'}
         <span class="owner">${ownerHTML}</span>
       </div>
-    </div>`;
+    </article>`;
 }
 
 function colHTML(sec, c) {
@@ -487,6 +504,13 @@ function closeModal() {
   $('#modal-bg').classList.remove('open');
 }
 
+async function deleteCard(id) {
+  const card = state.cards.find(item => item.id === id);
+  if (!ready || writing || !card || !confirm('Excluir este card?')) return false;
+  const cards = state.cards.filter(item => item.id !== id);
+  return commit({ ...state, cards });
+}
+
 // Abre o formulário de card (novo ou edição)
 function openCard(id, sec, col) {
   const existing = id ? state.cards.find(c => c.id === id) : null;
@@ -538,9 +562,7 @@ function openCard(id, sec, col) {
 
   if (existing) {
     $('#btn-del').onclick = async () => {
-      if (!confirm('Excluir este card?')) return;
-      const cards = state.cards.filter(c => c.id !== existing.id);
-      if (await commit({ ...state, cards })) closeModal();
+      if (await deleteCard(existing.id)) closeModal();
     };
   }
 
@@ -677,7 +699,7 @@ function endDrag(e) {
 // Cards: clique abre edição; arrastar move
 $('#board').addEventListener('pointerdown', e => {
   const el = e.target.closest('.card');
-  if (!el || e.button !== 0) return;
+  if (!el || e.button !== 0 || e.target.closest('.card-delete')) return;
   drag = { id: el.dataset.id, el, x: e.clientX, y: e.clientY, active: false };
 });
 
@@ -708,15 +730,20 @@ window.addEventListener('pointercancel', () => {
   drag = null;
 });
 
-$('#board').addEventListener('keydown', e => {
-  const card = e.target.closest('.card');
-  if (!card || (e.key !== 'Enter' && e.key !== ' ')) return;
-  e.preventDefault();
-  openCard(card.dataset.id);
-});
-
-// Botão "+ Adicionar" de cada coluna
+// Ações do quadro. O clique de teclado no título abre a edição.
 $('#board').addEventListener('click', e => {
+  const card = e.target.closest('.card');
+  if (card && e.target.closest('.card-delete')) {
+    const add = card.closest('.col').querySelector('[data-add]').dataset.add;
+    void deleteCard(card.dataset.id).then(deleted => {
+      if (deleted) $(`[data-add="${add}"]`).focus();
+    });
+    return;
+  }
+  if (card && e.detail === 0 && e.target.closest('.card-title')) {
+    openCard(card.dataset.id);
+    return;
+  }
   const btn = e.target.closest('[data-add]');
   if (!btn) return;
   const [sec, col] = btn.dataset.add.split('|');
