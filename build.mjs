@@ -8,9 +8,11 @@ mkdirSync(target, { recursive: true });
 writeFileSync(new URL('index.js', target), worker.replace('/* @HTML@ */ null', () => JSON.stringify(html)));
 
 const setting = (...names) => names.map(name => process.env[name]?.trim()).find(Boolean) ?? '';
-const url = setting('VITE_SUPABASE_URL', 'SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL');
+const publicConfig = JSON.parse(readFileSync(new URL('./operacional/supabase-public.json', import.meta.url), 'utf8'));
+const url = setting('VITE_SUPABASE_URL', 'SUPABASE_URL', 'NEXT_PUBLIC_SUPABASE_URL') || publicConfig.url;
 const key = setting('VITE_SUPABASE_ANON_KEY', 'VITE_SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_PUBLISHABLE_KEY',
-  'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY');
+  'NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY', 'SUPABASE_ANON_KEY', 'NEXT_PUBLIC_SUPABASE_ANON_KEY') ||
+  (url.replace(/\/$/, '') === publicConfig.url ? publicConfig.key : '');
 if (key && !key.startsWith('sb_publishable_')) {
   let role;
   try { role = JSON.parse(Buffer.from(key.split('.')[1], 'base64url').toString()).role; } catch {}

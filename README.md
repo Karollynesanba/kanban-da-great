@@ -26,5 +26,5 @@ Para conferir o export, rode `npm run importar -- export.json`. Em um Supabase d
 
 1. Importe o repositório na Vercel. O arquivo `vercel.json` configura o build, a pasta publicada e os cabeçalhos de segurança.
 2. Ative **Vercel Authentication → All Deployments** em **Deployment Protection** para restringir o acesso ao quadro e à API, inclusive em produção.
-3. Em **Settings → Environment Variables**, mantenha `SUPABASE_URL` e `SUPABASE_SECRET_KEY` para **Production**. Para o login do Quadro Operacional, adicione `VITE_SUPABASE_ANON_KEY` com a chave publicável do Supabase. Use `VITE_SUPABASE_URL` se o Quadro estiver em outro projeto. Essas variáveis `VITE_` mantêm os nomes definidos na configuração anterior.
+3. Em **Settings → Environment Variables**, mantenha `SUPABASE_URL` e `SUPABASE_SECRET_KEY` para **Production**. A configuração pública do Quadro fica em `operacional/supabase-public.json`. Se mudar de projeto, configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` para substituir a URL e a chave publicável.
 4. Autorize `https://SEU-SITE/operacional/` em **Supabase → Authentication → URL Configuration → Redirect URLs**. Depois de salvar as variáveis na Vercel, faça um novo deploy.
