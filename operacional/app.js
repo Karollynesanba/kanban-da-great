@@ -934,6 +934,9 @@ document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("#viewer").class
 
 setInterval(()=>{ if(MODE==="ok"&&!$("#scrim").classList.contains("open")) render(); },60000);
 view=ls("great-op-view")||"onb"; if(!TABS.some(x=>x[0]===view)) view="onb";
+let teamLink=new URLSearchParams(location.hash.slice(1)).get("acesso");
+let openingTeamLink=false;
+let teamLinkError="";
 render();
 
 function loginPanel(){
@@ -943,22 +946,34 @@ function loginPanel(){
   if(profile) return h("section",{class:"gate"},h("h2",null,"Não foi possível carregar o quadro"),
     h("button",{class:"btn",type:"button",onclick:()=>{activeUser=null;void connect(session);}},"Tentar novamente"));
 
-  const email=h("input",{id:"login-email",type:"email",autocomplete:"email",required:true});
-  const output=h("p",{role:"status"});
-  const button=h("button",{class:"btn primary",type:"submit"},"Enviar link de acesso");
-  const form=h("form",{onsubmit:async event=>{
-    event.preventDefault(); button.disabled=true;
-    try{
-      const { error }=await client.auth.signInWithOtp({
-        email:email.value.trim(),
-        options:{ shouldCreateUser:false, emailRedirectTo:location.origin+"/operacional/" }
-      });
-      output.textContent=error?"Confira se o e-mail tem convite e tente novamente.":"Confira seu e-mail para entrar.";
-    }catch{ output.textContent="Não foi possível enviar o link."; }
-    finally{button.disabled=false;}
-  }},h("label",{for:"login-email"},"E-mail"),email,button,output);
-  return h("section",{class:"gate"},h("h2",null,"Entre no Quadro Operacional"),
-    h("p",null,"Use o e-mail que recebeu o convite da equipe."),form);
+  return h("section",{class:"gate"},h("h2",null,"Acesso ao Quadro Operacional"),
+    h("p",{role:"status"},teamLinkError||"Abra o link privado compartilhado com a equipe."),
+    teamLink&&teamLinkError&&h("button",{class:"btn",type:"button",onclick:openTeamLink},"Tentar novamente"));
+}
+
+async function openTeamLink(){
+  if(!teamLink||openingTeamLink) return;
+  openingTeamLink=true; teamLinkError=""; MODE="loading";
+  setStatus("Abrindo o quadro da equipe…"); render();
+  let nextSession;
+  try{
+    const reply=await fetch("/api/operacional-acesso",{
+      method:"POST",headers:{"Content-Type":"application/json"},body:JSON.stringify({token:teamLink})
+    });
+    const result=await reply.json();
+    if(!reply.ok) throw new Error(result.error);
+    const {data,error}=await client.auth.setSession(result);
+    if(error||!data.session) throw new Error("Não foi possível iniciar a sessão neste navegador.");
+    nextSession=data.session;
+    teamLink=null;
+    history.replaceState(history.state,"",location.pathname+location.search);
+  }catch(error){
+    teamLinkError=error instanceof TypeError?"A conexão falhou. Tente novamente.":error.message;
+    MODE="login"; setStatus("Acesso indisponível",true); render();
+  }finally{
+    openingTeamLink=false;
+  }
+  if(nextSession) await connect(nextSession);
 }
 
 let dispose=null, activeUser=null, session=null, connectionVersion=0;
@@ -1017,7 +1032,7 @@ async function connect(newSession){
   $("#exportBoard").hidden=true;
   $("#account").textContent="";
   MODE=newSession?"loading":"login";
-  setStatus(newSession?"Conectando…":"Acesso por convite");
+  setStatus(newSession?"Conectando…":"Acesso pelo link da equipe");
   render();
   if(!newSession) return;
   try{
@@ -1045,7 +1060,7 @@ async function connect(newSession){
 }
 
 $("#logout").addEventListener("click",async()=>{
-  const {error}=await client.auth.signOut();
+  const {error}=await client.auth.signOut({scope:"local"});
   if(error) reportError("Falha ao sair.",error);
 });
 $("#exportBoard").addEventListener("click",async()=>{
@@ -1060,10 +1075,12 @@ try{
   client=createProjectClient();
   if(client){
     client.auth.onAuthStateChange((event,currentSession)=>{
+      if(openingTeamLink) return;
       if(event==="INITIAL_SESSION"||event==="SIGNED_IN"||event==="SIGNED_OUT"){
         setTimeout(()=>connect(currentSession),0);
       }
     });
+    if(teamLink) void openTeamLink();
   } else {
     MODE="offline"; setStatus("Configuração pendente",true); render();
   }

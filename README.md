@@ -7,7 +7,7 @@ Um site com o **Kanban de Equipe** na página inicial e o **Quadro Operacional**
 1. No painel do seu projeto Supabase, abra **SQL Editor** e selecione **New query**.
 2. Em um banco sem o Kanban, execute **kanban-supabase.sql**. Se o Kanban já estiver instalado, mantenha o banco atual. Em uma instalação anterior à correção da gravação, aplique apenas **supabase/kanban-corrigir-gravacao.sql**.
 3. Para instalar o Quadro Operacional, rode os cinco arquivos numerados de **supabase/migrations/** em ordem, uma vez por projeto. Se já tiver aplicado algum deles, continue a partir do próximo.
-4. Em **Authentication**, desative cadastro público e login anônimo, autorize o endereço de redirecionamento do Quadro e convide os usuários pelo e-mail. Use **supabase/configuracao-manual.sql** para definir quem será editor.
+4. Em **Authentication**, mantenha o cadastro público e o login anônimo desligados e o provedor **Email** habilitado. O link privado abre a sessão de edição da equipe sem enviar e-mails.
 5. Para a limpeza e a duplicação de arquivos, implante a Edge Function **attachment-worker** e configure o segredo seguindo **supabase/configuracao-manual.sql**. Use `GREAT_ATTACHMENT_WORKER_SECRET` como nome do segredo da função, com o mesmo valor registrado no Vault. Use pelo menos 32 caracteres aleatórios.
 
 As tabelas de cartões e membros ficam no esquema `kanban_app`. As funções usadas pelo site só aceitam acesso pela função de servidor do Supabase (`service_role`).
@@ -27,4 +27,4 @@ Para conferir o export, rode `npm run importar -- export.json`. Em um Supabase d
 1. Importe o repositório na Vercel. O arquivo `vercel.json` configura o build, a pasta publicada e os cabeçalhos de segurança.
 2. Ative **Vercel Authentication → All Deployments** em **Deployment Protection** para restringir o acesso ao quadro e à API, inclusive em produção.
 3. Em **Settings → Environment Variables**, mantenha `SUPABASE_URL` e `SUPABASE_SECRET_KEY` para **Production**. A configuração pública do Quadro fica em `operacional/supabase-public.json`. Se mudar de projeto, configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` para substituir a URL e a chave publicável.
-4. Autorize `https://SEU-SITE/operacional/` em **Supabase → Authentication → URL Configuration → Redirect URLs**. Depois de salvar as variáveis na Vercel, faça um novo deploy.
+4. Faça um deploy novo depois de salvar as variáveis. Distribua o link privado do Quadro somente à equipe. O endereço convencional `/operacional/` usa a sessão já aberta no navegador.

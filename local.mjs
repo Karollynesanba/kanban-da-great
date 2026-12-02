@@ -1,6 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { Readable } from 'node:stream';
+import { handleTeamAccess } from './operacional/access.mjs';
 const { default: worker } = await import('./dist/server/index.js');
 const vercel = JSON.parse(await readFile(new URL('./vercel.json', import.meta.url), 'utf8'));
 const operationalHeaders = vercel.headers.find(entry => entry.source === '/operacional/:path*').headers;
@@ -39,7 +40,9 @@ const server = createServer(async (incoming, outgoing) => {
         ? {}
         : { body: Readable.toWeb(incoming), duplex: 'half' })
     });
-    const response = await worker.fetch(request, env);
+    const response = pathname === '/api/operacional-acesso'
+      ? await handleTeamAccess(request, env)
+      : await worker.fetch(request, env);
     outgoing.writeHead(response.status, Object.fromEntries(response.headers));
     outgoing.end(Buffer.from(await response.arrayBuffer()));
   } catch (error) {
