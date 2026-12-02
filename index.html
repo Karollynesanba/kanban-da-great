@@ -142,32 +142,33 @@
   }
 
   /* ---------- Modal ---------- */
-  .modal-bg {
-    position: fixed; inset: 0; background: rgba(0,0,0,.4);
-    display: none; align-items: center; justify-content: center; z-index: 20; padding: 16px;
+  #kanban-dialog {
+    position: fixed; inset: 0; margin: auto; width: min(500px, calc(100% - 24px));
+    height: fit-content; max-height: calc(100vh - 24px); max-height: calc(100dvh - 24px);
+    overflow: auto; overscroll-behavior: contain; padding: clamp(12px, 4vw, 20px);
+    color: var(--text); background: #fff; border: 1px solid var(--line); border-radius: 12px;
+    box-shadow: 0 12px 36px #0003;
   }
-  .modal-bg.open { display: flex; }
-  .modal {
-    background: #fff; border-radius: 12px; padding: 20px;
-    width: min(500px, 100%); max-height: 90vh; overflow: auto;
-  }
-  .modal h3 { margin: 0 0 14px; }
-  .field { display: flex; flex-direction: column; gap: 4px; margin-bottom: 12px; }
-  .field label { font-size: 12px; color: var(--muted); font-weight: 600; }
-  .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
-  .row { display: flex; gap: 8px; justify-content: flex-end; margin-top: 12px; align-items: center; }
-  .hint { color: var(--muted); font-size: 12px; margin: 0 0 12px; }
-  .addrow { display: flex; gap: 8px; }
-  .addrow input { flex: 1; }
-  .mlist { list-style: none; padding: 0; margin: 12px 0; }
-  .mlist li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
-  .mlist li .name { flex: 1; }
+  #kanban-dialog::backdrop { background: rgb(0 0 0 / 40%); }
+  #kanban-dialog-title { margin: 0 0 14px; font-size: 1.125rem; }
+  #kanban-dialog .kanban-field { display: grid; gap: 4px; min-width: 0; margin-bottom: 12px; }
+  #kanban-dialog .kanban-field label { font-size: .875rem; color: var(--muted); font-weight: 600; }
+  #kanban-dialog .kanban-field :is(input, select, textarea) { width: 100%; min-width: 0; }
+  #kanban-dialog .kanban-field textarea { resize: vertical; }
+  #kanban-dialog .kanban-form-columns { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); column-gap: 12px; }
+  #kanban-dialog .kanban-form-actions { display: flex; flex-wrap: wrap; gap: 8px; justify-content: flex-end; margin-top: 12px; }
+  #kanban-dialog .kanban-dialog-hint { color: var(--muted); font-size: .875rem; margin: 0 0 12px; }
+  #kanban-dialog .kanban-member-form { display: flex; flex-wrap: wrap; gap: 8px; }
+  #kanban-dialog .kanban-member-form input { flex: 1 1 12rem; min-width: 0; }
+  #kanban-dialog .kanban-member-list { list-style: none; padding: 0; margin: 12px 0; }
+  #kanban-dialog .kanban-member-list li { display: flex; align-items: center; gap: 10px; padding: 8px 0; border-bottom: 1px solid var(--line); }
+  #kanban-dialog .kanban-member-name { flex: 1; min-width: 0; overflow-wrap: anywhere; }
 
   @media (max-width: 900px) {
     .admin { grid-template-columns: 1fr; }
   }
-  @media (max-width: 600px) {
-    .grid2 { grid-template-columns: 1fr; }
+  @media (max-width: 480px) {
+    #kanban-dialog .kanban-form-columns { grid-template-columns: minmax(0, 1fr); }
   }
 </style>
 </head>
@@ -194,9 +195,10 @@
 <p id="sync" role="status">Carregando o quadro…</p>
 <main id="board" inert></main>
 
-<div class="modal-bg" id="modal-bg">
-  <div class="modal" id="modal"></div>
-</div>
+<dialog id="kanban-dialog" aria-labelledby="kanban-dialog-title">
+  <h2 id="kanban-dialog-title"></h2>
+  <div id="kanban-dialog-content"></div>
+</dialog>
 
 <script>
 /* =========================================================
@@ -332,7 +334,7 @@ function status(message, error = false) {
 }
 
 function lockUI(locked) {
-  for (const selector of ['.toolbar', '#board', '#modal-bg']) {
+  for (const selector of ['.toolbar', '#board', '#kanban-dialog']) {
     $(selector).inert = locked;
   }
 }
@@ -495,13 +497,18 @@ function render() {
    Modais: card e membros
    ========================================================= */
 
-function openModal(html) {
-  $('#modal').innerHTML = html;
-  $('#modal-bg').classList.add('open');
+const dialog = $('#kanban-dialog');
+
+function openModal(title, html) {
+  $('#kanban-dialog-title').textContent = title;
+  $('#kanban-dialog-content').innerHTML = html;
+  if (!dialog.open) dialog.showModal();
+  dialog.scrollTop = 0;
+  dialog.querySelector('[autofocus]').focus({ preventScroll: true });
 }
 
 function closeModal() {
-  $('#modal-bg').classList.remove('open');
+  dialog.close();
 }
 
 async function deleteCard(id) {
@@ -524,32 +531,31 @@ function openCard(id, sec, col) {
     state.members.map(m =>
       `<option value="${esc(m)}" ${m === cur.owner ? 'selected' : ''}>${esc(m)}</option>`).join('');
 
-  openModal(`
-    <h3>${existing ? 'Editar card' : 'Novo card'}</h3>
+  openModal(existing ? 'Editar card' : 'Novo card', `
     <form id="card-form">
-      <div class="field">
+      <div class="kanban-field">
         <label for="card-title">Título *</label>
-        <input id="card-title" name="title" required maxlength="140" value="${esc(cur.title)}">
+        <input id="card-title" name="title" autofocus required maxlength="140" value="${esc(cur.title)}">
       </div>
-      <div class="field">
+      <div class="kanban-field">
         <label for="card-desc">Descrição</label>
         <textarea id="card-desc" name="desc" rows="3">${esc(cur.desc)}</textarea>
       </div>
-      <div class="grid2">
-        <div class="field">
+      <div class="kanban-form-columns">
+        <div class="kanban-field">
           <label for="card-owner">Responsável</label>
           <select id="card-owner" name="owner">${ownerOpts}</select>
         </div>
-        <div class="field">
+        <div class="kanban-field">
           <label for="card-due">Prazo</label>
           <input id="card-due" type="date" name="due" value="${esc(cur.due)}">
         </div>
       </div>
-      <div class="field">
+      <div class="kanban-field">
         <label for="card-col">Coluna</label>
         <select id="card-col" name="col">${colOpts}</select>
       </div>
-      <div class="row">
+      <div class="kanban-form-actions">
         ${existing ? '<button type="button" class="btn btn-danger" id="btn-del">Excluir</button>' : ''}
         <span class="spacer"></span>
         <button type="button" class="btn" id="btn-cancel">Cancelar</button>
@@ -584,7 +590,6 @@ function openCard(id, sec, col) {
     if (await commit({ ...state, cards })) closeModal();
   };
 
-  setTimeout(() => form.elements.title.focus(), 0);
 }
 
 // Painel de cadastro de responsáveis
@@ -593,20 +598,19 @@ function openMembers() {
     ? state.members.map(m => `
         <li>
           <span class="avatar" style="background:${colorFor(m)}">${esc(initials(m))}</span>
-          <span class="name">${esc(m)}</span>
+          <span class="kanban-member-name">${esc(m)}</span>
           <button class="btn sm btn-danger" data-rm="${esc(m)}">Remover</button>
         </li>`).join('')
-    : '<li class="hint">Nenhum membro cadastrado.</li>';
+    : '<li class="kanban-dialog-hint">Nenhum membro cadastrado.</li>';
 
-  openModal(`
-    <h3>Membros</h3>
-    <p class="hint">Responsáveis que podem ser delegados nos cards.</p>
-    <form id="mem-form" class="addrow">
-      <input name="nome" aria-label="Nome do responsável" placeholder="Nome do responsável" maxlength="40" required>
+  openModal('Membros', `
+    <p class="kanban-dialog-hint">Responsáveis que podem ser delegados nos cards.</p>
+    <form id="mem-form" class="kanban-member-form">
+      <input name="nome" aria-label="Nome do responsável" placeholder="Nome do responsável" maxlength="40" autofocus required>
       <button type="submit" class="btn btn-primary">Adicionar</button>
     </form>
-    <ul class="mlist">${list}</ul>
-    <div class="row"><button class="btn" id="btn-close">Fechar</button></div>`);
+    <ul class="kanban-member-list">${list}</ul>
+    <div class="kanban-form-actions"><button class="btn" id="btn-close">Fechar</button></div>`);
 
   $('#mem-form').onsubmit = async e => {
     e.preventDefault();
@@ -785,12 +789,19 @@ $('#file-import').onchange = async e => {
   }
 };
 
-// Fechar modal: clique no fundo ou Esc
-$('#modal-bg').addEventListener('click', e => {
-  if (e.target.id === 'modal-bg') closeModal();
+function isBackdrop(event) {
+  if (event.target !== dialog) return false;
+  const { left, right, top, bottom } = dialog.getBoundingClientRect();
+  return event.clientX < left || event.clientX >= right || event.clientY < top || event.clientY >= bottom;
+}
+
+let pressedBackdrop = false;
+dialog.addEventListener('pointerdown', event => { pressedBackdrop = isBackdrop(event); });
+dialog.addEventListener('click', event => {
+  if (!writing && pressedBackdrop && isBackdrop(event)) closeModal();
 });
-document.addEventListener('keydown', e => {
-  if (e.key === 'Escape' && !writing) closeModal();
+dialog.addEventListener('cancel', event => {
+  if (writing) event.preventDefault();
 });
 
 void load();
