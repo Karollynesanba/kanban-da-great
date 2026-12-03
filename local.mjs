@@ -23,7 +23,7 @@ const server = createServer(async (incoming, outgoing) => {
     }
     const url = new URL(`http://${host}:${port}${incoming.url}`);
     const pathname = url.pathname;
-    const isOperational = pathname === '/operacional' || pathname === '/operacional/';
+    const isOperational = ['/', '/index.html', '/operacional', '/operacional/'].includes(pathname);
     const script = /^\/operacional\/(?:app|data|config|supabase)\.js$/.test(pathname);
     if (incoming.method === 'GET' && (isOperational || script)) {
       const localPath = isOperational ? './public/operacional/index.html' : './public' + pathname;

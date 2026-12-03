@@ -1,6 +1,6 @@
 # Portal GREAT
 
-Um site com o **Kanban de Equipe** na página inicial e o **Quadro Operacional** em /operacional/. Use o menu para alternar entre os módulos. Ambos podem usar o mesmo projeto Supabase. Cada quadro tem suas próprias tabelas.
+O **Quadro Operacional** abre na página inicial e também em `/operacional/`. Os dados históricos do Kanban de Equipe ficam em tabelas próprias no Supabase.
 
 As tarefas e os anexos do Quadro Operacional podem ser acessados e editados por qualquer visitante. As configurações de abas, colunas e equipe ficam disponíveis pela versão de administração do link. O portal sincroniza as mudanças em segundo plano enquanto a aba estiver visível.
 

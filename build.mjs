@@ -21,10 +21,10 @@ if (key && !key.startsWith('sb_publishable_')) {
 const dist = new URL('./public/', import.meta.url);
 const operational = new URL('operacional/', dist);
 mkdirSync(operational, { recursive: true });
-copyFileSync(source, new URL('index.html', dist));
 for (const filename of ['index.html', 'app.js', 'data.js']) {
   copyFileSync(new URL('./operacional/' + filename, import.meta.url), new URL(filename, operational));
 }
+copyFileSync(new URL('index.html', operational), new URL('index.html', dist));
 const sdk = new URL('./node_modules/@supabase/supabase-js/', import.meta.url);
 copyFileSync(new URL('dist/umd/supabase.js', sdk), new URL('supabase.js', operational));
 copyFileSync(new URL('LICENSE', sdk), new URL('supabase-license.txt', operational));
