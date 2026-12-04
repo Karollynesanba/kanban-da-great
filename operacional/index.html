@@ -63,9 +63,13 @@ h1{font:800 20px/1.1 var(--f-display);margin:0;text-wrap:balance;letter-spacing:
 .status.warn{color:var(--warn)}
 
 main{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;padding:16px 20px 20px}
+main:has(#overview-onboarding:not([hidden])){overflow-y:auto}
 .board:has(.gate){display:block;min-width:0}
 .board{display:grid;grid-template-columns:repeat(var(--ncol,5),var(--wcol,390px));gap:14px;height:100%;width:max-content}
 .board.onb{--wcol:300px}
+main:has(#overview-onboarding:not([hidden])) .board{height:clamp(260px,50vh,520px)}
+#overview-onboarding h2.overview-title{margin:18px 0 10px;font:700 16px var(--f-display)}
+#sector-empty .btn{margin-left:8px}
 .col{min-width:0;background:var(--col);border-radius:10px;display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);width:100%}
 .col.over{outline:2px dashed var(--accent);outline-offset:-4px}
 .col-h{display:flex;align-items:center;justify-content:space-between;padding:11px 12px 8px}
@@ -260,7 +264,14 @@ table.csv th{background:var(--accent-soft);position:sticky;top:0}
 </div>
 <div class="banner" id="banner" hidden></div>
 
-<main><div class="board" id="board"></div></main>
+<div class="banner" id="sector-empty" hidden>Esta aba está vazia com os filtros atuais. <button class="btn" id="show-all-tasks" type="button">Abrir a aba Todos</button></div>
+<main>
+  <div class="board" id="board"></div>
+  <section id="overview-onboarding" aria-labelledby="overview-onboarding-title" hidden>
+    <h2 class="overview-title" id="overview-onboarding-title">Onboarding</h2>
+    <div class="board onb" id="overview-onboarding-board"></div>
+  </section>
+</main>
 
 <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="vName">
   <div class="v-h"><b id="vName"></b><span class="spacer"></span><button class="btn small" id="vDl" type="button">Baixar</button><button class="btn small" id="vClose" type="button">Fechar</button></div>

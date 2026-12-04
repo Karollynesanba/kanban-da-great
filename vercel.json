@@ -3,6 +3,14 @@
   "framework": null,
   "buildCommand": "npm run build",
   "outputDirectory": "public",
+  "redirects": [
+    {
+      "source": "/:path*",
+      "has": [{ "type": "host", "value": "kanban-da-great-fglr\\.vercel\\.app" }],
+      "destination": "https://kanban-da-great.vercel.app/:path*",
+      "permanent": false
+    }
+  ],
   "rewrites": [
     { "source": "/operacional", "destination": "/operacional/index.html" }
   ],

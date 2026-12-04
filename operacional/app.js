@@ -86,7 +86,7 @@ function renameCol(v,id,name){ const c=CFG[cfgColsKey(v)].find(x=>x.id===id); if
 function addCol(v){
   if(!manageBoard) return;
   const arr=CFG[cfgColsKey(v)], id="c"+Date.now().toString(36);
-  arr.splice(arr.length-1,0,{id,name:"Nova coluna"}); saveCfg().then(()=>startRename(id)); setTimeout(()=>startRename(id),50);
+  arr.splice(arr.length-1,0,{id,name:"Nova coluna"}); saveCfg().then(()=>startRename(v,id)); setTimeout(()=>startRename(v,id),50);
 }
 
 function deleteCol(v,id){
@@ -96,12 +96,13 @@ function deleteCol(v,id){
   next[cfgColsKey(v)]=arr.filter(c=>c.id!==id);
   void saveCfg(next);
 }
-function startRename(id){
+function startRename(v,id){
   if(!manageBoard) return;
-  const hEl=document.querySelector('.col[data-col="'+id+'"] .col-name'); if(!hEl) return;
+  const board=$(view==="all"&&v==="onb"?"#overview-onboarding-board":"#board");
+  const hEl=board.querySelector('.col[data-col="'+id+'"] .col-name'); if(!hEl) return;
   const old=hEl.textContent; editingCol=true;
   const inp=h("input",{class:"col-in",value:old,"aria-label":"Nome da coluna"});
-  let done=false; const end=ok=>{ if(done) return; done=true; editingCol=false; if(ok) renameCol(view,id,inp.value); else render(); };
+  let done=false; const end=ok=>{ if(done) return; done=true; editingCol=false; if(ok) renameCol(v,id,inp.value); else render(); };
   inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){e.preventDefault();end(true);} if(e.key==="Escape"){e.preventDefault();end(false);} });
   inp.addEventListener("blur",()=>end(true));
   hEl.replaceWith(inp); inp.focus(); inp.select();
@@ -153,10 +154,9 @@ function setStatus(txt,warn){ const s=$("#status"); s.textContent=txt; s.classLi
 function banner(txt){ const b=$("#banner"); if(!txt){b.hidden=true;return;} b.textContent=txt; b.hidden=false; }
 
 /* ---------- filtros ---------- */
-function inView(t){ return !hiddenFuture(t)&&(view==="all"?!isOnb(t):t.setor===view); }
+function inView(t,sector=view){ return !hiddenFuture(t)&&(sector==="all"||t.setor===sector); }
 function hiddenFuture(t){ return !!(t.visivelEm&&t.visivelEm>todayStr()); }
 function passes(t){
-  if(hiddenFuture(t)) return false;
   if(!inView(t)) return false;
   if(F.q){ const q=F.q.toLowerCase(); if(!((t.title||"")+" "+(t.cliente||"")+" "+(t.desc||"")).toLowerCase().includes(q)) return false; }
   if(F.resp==="__none"){ if(respsOf(t).length) return false; } else if(F.resp && !respsOf(t).includes(F.resp)) return false;
@@ -175,12 +175,13 @@ function sortTasks(a,b){
 }
 
 /* ---------- render ---------- */
+function selectView(id){ view=id; render(); }
 function renderTabs(){
   const tabs=$("#tabs"); tabs.replaceChildren();
   const open=t=>t.status!=="done"&&t.status!=="entregue";
   TABS.forEach(([id,n])=>{
-    const count=tasks.filter(t=>open(t)&&!hiddenFuture(t)&&(id==="all"?!isOnb(t):t.setor===id)).length;
-    tabs.append(h("button",{class:"tab",role:"tab","aria-selected":String(view===id),type:"button",onclick:()=>{view=id;ls("great-op-view",id);render();},ondblclick:()=>{ if(id!=="all") openBoardCfg(); },title:id==="all"?null:"Clique duas vezes para editar"},n,h("span",{class:"n"},count)));
+    const count=tasks.filter(t=>open(t)&&inView(t,id)).length;
+    tabs.append(h("button",{class:"tab",role:"tab","aria-selected":String(view===id),type:"button",onclick:()=>selectView(id),ondblclick:()=>{ if(id!=="all") openBoardCfg(); },title:id==="all"?null:"Clique duas vezes para editar"},n,h("span",{class:"n"},count)));
   });
   if(manageBoard&&MODE==="ok") tabs.append(h("button",{class:"tab tab-add",type:"button",title:"Adicionar ou editar abas",onclick:openBoardCfg},"+ Aba"));
 }
@@ -251,7 +252,13 @@ function cardEl(t){
   return el;
 }
 function renderBoard(){
-  const board=$("#board"); board.replaceChildren();
+  if(editingCol) return;
+  const board=$("#board");
+  const overview=$("#overview-onboarding");
+  const emptySector=$("#sector-empty");
+  board.replaceChildren();
+  overview.hidden=true;
+  emptySector.hidden=true;
 
   $("#newBtn").disabled=!canWrite || MODE!=="ok";
   $("#teamBtn").hidden=!manageBoard || MODE!=="ok";
@@ -261,8 +268,20 @@ function renderBoard(){
     board.append(connectionPanel());
     return;
   }
-  if(editingCol) return;
-  const list=tasks.filter(passes), cols=colsFor(view), onb=view==="onb";
+  const list=tasks.filter(passes);
+  emptySector.hidden=view==="all"||list.length>0||!tasks.some(t=>inView(t,"all")&&!inView(t));
+  renderColumns(board,view==="all"?list.filter(t=>!isOnb(t)):list,view);
+  const onboarding=view==="all"?list.filter(isOnb):[];
+  if(onboarding.length){
+    renderColumns($("#overview-onboarding-board"),onboarding,"onb");
+    overview.hidden=false;
+  } else {
+    $("#overview-onboarding-board").replaceChildren();
+  }
+}
+function renderColumns(board,list,sector){
+  const cols=colsFor(sector), onb=sector==="onb";
+  board.replaceChildren();
   board.classList.toggle("onb",onb); board.style.setProperty("--ncol",cols.length);
   cols.forEach(c=>{
     const items=list.filter(t=>colOf(t,cols)===c.id).sort(onb?((a,b)=>c.id==="entregue"?(b.doneAt||"").localeCompare(a.doneAt||""):(a.etapaDesde||a.createdAt||"").localeCompare(b.etapaDesde||b.createdAt||"")):sortTasks);
@@ -273,21 +292,25 @@ function renderBoard(){
     shown.forEach(t=>body.append(cardEl(t)));
     if(shown.length<items.length) body.append(h("button",{class:"add-inline",type:"button",onclick:()=>{showOlder=true;renderBoard();}},"Ver mais antigos"));
     if(!items.length) body.append(h("div",{class:"empty"},c.id==="done"?"Nada concluído ainda.":c.id==="entregue"?"Nenhum cliente entregue ainda.":onb?"Nenhum cliente nesta etapa.":"Nenhuma tarefa aqui."));
-    if(canWrite&&c.id!=="done"&&c.id!=="entregue") body.append(h("button",{class:"add-inline",type:"button",onclick:()=>newTask(c.id)},onb?"+ Novo cliente":"+ Adicionar tarefa"));
+    if(canWrite&&c.id!=="done"&&c.id!=="entregue") body.append(h("button",{class:"add-inline",type:"button",onclick:()=>newTask(c.id,sector)},onb?"+ Novo cliente":"+ Adicionar tarefa"));
     const fin=FINAL_IDS.includes(c.id); let armed=false;
     const del=!manageBoard||fin||cols.length<=2?null:h("button",{class:"col-x",type:"button",title:"Excluir coluna","aria-label":"Excluir coluna "+c.name,onclick:e=>{
       if(!armed){ armed=true; del.textContent=items.length?"Excluir? cards vão para "+cols.find(x=>x.id!==c.id).name:"Excluir?"; del.classList.add("armed"); setTimeout(()=>{ armed=false; if(del.isConnected){ del.textContent="✕"; del.classList.remove("armed"); } },4000); return; }
-      deleteCol(view,c.id); }},"✕");
+      deleteCol(sector,c.id); }},"✕");
     const col=h("section",{class:"col","aria-label":c.name,"data-col":c.id},
-      h("div",{class:"col-h"},h("h2",null,manageBoard?h("button",{class:"col-name",type:"button",title:"Clique para renomear",onclick:()=>startRename(c.id)},c.name):c.name),h("span",{class:"col-r"},h("span",{class:"n"},items.length),del)),body);
+      h("div",{class:"col-h"},h("h2",null,manageBoard?h("button",{class:"col-name",type:"button",title:"Clique para renomear",onclick:()=>startRename(sector,c.id)},c.name):c.name),h("span",{class:"col-r"},h("span",{class:"n"},items.length),del)),body);
     col.addEventListener("dragover",e=>{e.preventDefault();col.classList.add("over");});
     col.addEventListener("dragleave",e=>{ if(!col.contains(e.relatedTarget)) col.classList.remove("over"); });
-    col.addEventListener("drop",e=>{e.preventDefault();col.classList.remove("over");const id=e.dataTransfer.getData("text/plain");moveTask(id,c.id);});
+    col.addEventListener("drop",e=>{
+      e.preventDefault(); col.classList.remove("over");
+      const task=tasks.find(t=>t.id===e.dataTransfer.getData("text/plain"));
+      if(task&&isOnb(task)===onb) moveTask(task.id,c.id);
+    });
     board.append(col);
   });
   if(!manageBoard) return;
   board.style.setProperty("--ncol",cols.length+1);
-  board.append(h("div",{class:"col-add"},h("button",{class:"add-inline",type:"button",onclick:()=>addCol(view)},"+ Nova coluna")));
+  board.append(h("div",{class:"col-add"},h("button",{class:"add-inline",type:"button",onclick:()=>addCol(sector)},"+ Nova coluna")));
 }
 function render(){ renderTabs(); renderFilters(); renderBoard(); }
 
@@ -362,10 +385,10 @@ function confirmEntrega(t,go){
 }
 
 /* ---------- modal de tarefa ---------- */
-function newTask(status){
+function newTask(status,sector=view){
   if(MODE!=="ok"||!canWrite) return;
   draftBase=null;
-  const s=view==="all"||!SETORES[view]?firstStd():view;
+  const s=sector==="all"||!SETORES[sector]?firstStd():sector;
   if(s==="onb"){
     const st=ONB_COLS.some(c=>c.id===status)&&status!=="entregue"?status:ONB_COLS[0].id;
     draft={id:uid(),title:"",setor:"onb",cat:"Novo cliente",status:st,prio:"media",resps:myEmail()&&member(myEmail())?[myEmail()]:[],resp:"",insta:"",pacote:"",time:"",gestor:"",dataEntrada:todayStr(),contrato:"",orcamento:"",reuniaoData:"",reuniaoHora:"",reuniaoStatus:"",pagamento:"",procedimento:"",perfilStatus:"Pendente",linkDrive:"",linkTrello:"",desc:"",checklist:onbChecklist(),comments:[],anexos:[],createdAt:new Date().toISOString(),etapaDesde:new Date().toISOString(),createdBy:myName()};
@@ -918,6 +941,7 @@ function openTeam(){
 
 /* ---------- eventos ---------- */
 $("#newBtn").addEventListener("click",()=>newTask(null));
+$("#show-all-tasks").addEventListener("click",()=>selectView("all"));
 $("#cfgBtn").addEventListener("click",openBoardCfg);
 $("#teamBtn").addEventListener("click",openTeam);
 $("#q").addEventListener("input",e=>{F.q=e.target.value;renderBoard();});
@@ -935,7 +959,6 @@ $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeScrim()
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("#viewer").classList.contains("open")){ closeViewer(); return; } if(e.key==="Escape"&&$("#scrim").classList.contains("open")) closeScrim(); });
 
 setInterval(()=>{ if(MODE==="ok"&&!$("#scrim").classList.contains("open")) render(); },60000);
-view=ls("great-op-view")||"onb"; if(!TABS.some(x=>x[0]===view)) view="onb";
 const requestedManagement=new URLSearchParams(location.hash.slice(1)).get("acesso");
 let managementToken=requestedManagement;
 try {
