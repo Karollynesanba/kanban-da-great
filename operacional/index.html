@@ -15,12 +15,12 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Archivo:wght@500;700;800&family=IBM+Plex+Sans:wght@400;500;600&display=swap" rel="stylesheet">
 <style>
-/* Tema claro com vermelho nos controles e destaques. */
+/* Tema único claro: fundo branco com azul. Layout: barra de controle fixa no topo, quadro Kanban de 5 colunas com rolagem lateral própria. */
 :root{
-  --bg:#ffffff; --surface:#ffffff; --ink:#27191c; --muted:#62565a; --line:#e8dade;
-  --accent:#a61b29; --accent-ink:#ffffff; --accent-soft:#fbe8ea;
-  --ok:#1f7a4d; --warn:#b26a00; --crit:#c62f3f; --info:var(--accent);
-  --col:#fbf3f4;
+  --bg:#ffffff; --surface:#ffffff; --ink:#0f1b33; --muted:#5d6b85; --line:#dde4f0;
+  --accent:#1f56d6; --accent-ink:#ffffff; --accent-soft:#e8effd;
+  --ok:#1f7a4d; --warn:#b26a00; --crit:#c62f3f; --info:#1f56d6;
+  --col:#f2f6fd;
   --f-display:"Archivo","Arial Narrow",Arial,sans-serif;
   --f-body:"IBM Plex Sans",-apple-system,"Segoe UI",Roboto,sans-serif;
   color-scheme:light;
@@ -54,9 +54,9 @@ h1{font:800 20px/1.1 var(--f-display);margin:0;text-wrap:balance;letter-spacing:
 .me select{padding:5px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);max-width:180px}
 
 .tabs{display:flex;gap:2px;overflow-x:auto}
-.tab{border:0;background:transparent;padding:9px 14px 11px;cursor:pointer;font:700 14px var(--f-display);color:rgba(255,255,255,.83);border-bottom:3px solid transparent;white-space:nowrap}
+.tab{border:0;background:transparent;padding:9px 14px 11px;cursor:pointer;font:700 14px var(--f-display);color:rgba(255,255,255,.7);border-bottom:3px solid transparent;white-space:nowrap}
 .tab[aria-selected="true"]{color:#fff;border-bottom-color:#fff}
-.tab .n{font:500 12px var(--f-body);color:rgba(255,255,255,.83);margin-left:5px;font-variant-numeric:tabular-nums}
+.tab .n{font:500 12px var(--f-body);color:rgba(255,255,255,.7);margin-left:5px;font-variant-numeric:tabular-nums}
 
 .bar{display:flex;flex-wrap:wrap;gap:10px;align-items:center;padding:12px 20px;border-bottom:1px solid var(--line);background:#fff}
 .bar input[type=search],.bar select{padding:7px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface)}
@@ -107,11 +107,11 @@ main:has(#overview-onboarding:not([hidden])) .board{height:clamp(260px,50vh,520p
 .card .meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
 .tag{font-size:11px;font-weight:600;padding:2px 7px;border-radius:4px;background:var(--col);color:var(--muted);white-space:nowrap}
 .tag.onb{background:#fff1dc;color:#9a5a00}
-.tag.traf{background:var(--accent-soft);color:var(--accent)}
-.tag.cs{background:#e2f2ed;color:#17645a}
+.tag.traf{background:#e3ecfd;color:#1f56d6}
+.tag.cs{background:#e2f1f6;color:#1d6a85}
 .tag.fixa{background:var(--accent-soft);color:var(--accent)}
-.tag.video{background:#f3e8f2;color:#70416b}
-.tag.gest{background:#f0eae9;color:#584a48}
+.tag.video{background:#ebe9fd;color:#4338b8}
+.tag.gest{background:#e8edf3;color:#3d4f66}
 .tag.stale{background:#fde8eb;color:#c62f3f}
 .tag.ok{background:#e3f3ee;color:#1f6b55}
 .card .title{font-weight:600;font-size:14px;line-height:1.3;overflow-wrap:anywhere}
@@ -132,10 +132,10 @@ main:has(#overview-onboarding:not([hidden])) .board{height:clamp(260px,50vh,520p
 
 /* modal */
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;z-index:10}
-.viewer{position:fixed;inset:0;background:rgba(39,25,28,.6);display:none;flex-direction:column;z-index:30;padding:20px}
+.viewer{position:fixed;inset:0;background:rgba(15,27,51,.6);display:none;flex-direction:column;z-index:30;padding:20px}
 .viewer.open{display:flex}
 .v-h{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:10px 10px 0 0;padding:10px 14px;overflow-wrap:anywhere}
-.v-b{flex:1;overflow:auto;background:#f3e9eb;border-radius:0 0 10px 10px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px}
+.v-b{flex:1;overflow:auto;background:#e9edf4;border-radius:0 0 10px 10px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px}
 .pdfpage{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15);max-width:100%;height:auto}
 .tblwrap{overflow:auto;max-width:100%;align-self:stretch;background:#fff;border-radius:6px}
 table.csv{border-collapse:collapse;font-size:12.5px;font-variant-numeric:tabular-nums}
