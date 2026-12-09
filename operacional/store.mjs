@@ -21,6 +21,10 @@ function attachment(row) {
     at: row.created_at, pronto: row.pronto, path: row.storage_path };
 }
 
+function teamMember(row) {
+  return { email: row.id, name: row.nome, active: row.ativo, foto: row.foto ?? null };
+}
+
 function task(row) {
   const data = Object.fromEntries(Object.entries(columns).map(([key, column]) =>
     [key, row[column] ?? (arrays.has(key) ? [] : '')]));
@@ -67,7 +71,7 @@ export function createStore(client, admin) {
       const rows = read(selection.error?.code === '42703'
         ? await client.from('team_members').select('id,nome,ativo').order('nome')
         : selection);
-      return rows.map(row => ({ email: row.id, name: row.nome, active: row.ativo, foto: row.foto ?? null }));
+      return rows.map(teamMember);
     },
     async organizationReady() {
       const result = await client.from('tasks').select('ordem').limit(0);
@@ -87,8 +91,14 @@ export function createStore(client, admin) {
     async saveConfig(config) {
       read(await client.from('board_config').update({ data: config }).eq('id', 'board').select('id').single());
     },
-    async addMember(name) {
-      read(await client.from('team_members').insert({ nome: name }));
+    async addMember(name, foto) {
+      const nome = name.trim().replace(/\s+/g, ' ');
+      const photoFields = foto ? { foto } : {};
+      // The editor role can update photos but cannot insert them. Keep creation with a photo atomic.
+      const database = foto ? admin : client;
+      const fields = foto ? 'id,nome,ativo,foto' : 'id,nome,ativo';
+      const row = read(await database.from('team_members').insert({ nome, ...photoFields }).select(fields).single());
+      return teamMember(row);
     },
     async removeMember(id) {
       read(await client.from('team_members').update({ ativo: false }).eq('id', id).select('id').single());

@@ -2,7 +2,7 @@
 
 O **Quadro Operacional** abre na página inicial e também em `/operacional/`. Os dados históricos do Kanban de Equipe ficam em tabelas próprias no Supabase.
 
-As tarefas e os anexos do Quadro Operacional podem ser acessados e editados por qualquer visitante. As configurações de abas, colunas e equipe ficam disponíveis pela versão de administração do link. O portal sincroniza as mudanças em segundo plano enquanto a aba estiver visível.
+Todos os visitantes podem editar tarefas, anexos, equipe, abas e colunas. O portal sincroniza as mudanças em segundo plano enquanto a aba estiver visível.
 
 ## Preparar o Supabase
 
@@ -29,6 +29,6 @@ Para conferir um export, rode `npm run importar -- export.json` ou `npm run impo
 ## Publicar na Vercel
 
 1. Importe o repositório na Vercel. O arquivo `vercel.json` configura o build, a pasta publicada e os cabeçalhos de segurança.
-2. Ative **Vercel Authentication → All Deployments** em **Deployment Protection** para restringir o acesso ao quadro e à API, inclusive em produção.
+2. Mantenha o acesso à implantação de produção público para que todos os visitantes possam usar o quadro e a API.
 3. Em **Settings → Environment Variables**, mantenha `SUPABASE_URL` e `SUPABASE_SECRET_KEY` para **Production**. A configuração pública do Quadro fica em `operacional/supabase-public.json`. Se mudar de projeto, configure `VITE_SUPABASE_URL` e `VITE_SUPABASE_ANON_KEY` para substituir a URL e a chave publicável.
-4. Faça um deploy novo depois de salvar as variáveis. O endereço `/operacional/` abre o quadro diretamente. Preserve a versão de administração do link para quem gerencia abas, colunas e membros.
+4. Faça um deploy novo depois de salvar as variáveis. A página inicial e `/operacional/` abrem o mesmo quadro.

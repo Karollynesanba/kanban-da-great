@@ -12,12 +12,12 @@ const taskKeys = [
 ];
 const compactTask = task => task && Object.fromEntries(taskKeys.map(key => [key, task[key]]));
 
-export function createStore(managementToken) {
+export function createStore() {
   async function call(action, ...args) {
     const response = await fetch('/api/operacional', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ action, args, managementToken }),
+      body: JSON.stringify({ action, args }),
       signal: AbortSignal.timeout(15000)
     });
     const body = await response.json();
@@ -35,7 +35,6 @@ export function createStore(managementToken) {
   }
   return {
     ...Object.fromEntries(mutations.map(name => [name, (...args) => call(name, ...args)])),
-    permissions: () => call('permissions'),
     organizationReady: () => call('organizationReady'),
     memberPhotosReady: () => call('memberPhotosReady'),
     listTeam: () => call('listTeam'),

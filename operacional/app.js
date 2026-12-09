@@ -73,7 +73,7 @@ function applyCfg(c){
 }
 
 async function saveCfg(next = CFG){
-  if(!manageBoard || !DB) return;
+  if(!canWrite || !DB) return;
   try {
     await DB.saveConfig(next);
     applyCfg(await DB.config());
@@ -87,20 +87,20 @@ async function saveCfg(next = CFG){
 function cfgColsKey(v){ return v==="onb"?"onbCols":"cols"; }
 function renameCol(v,id,name){ const c=CFG[cfgColsKey(v)].find(x=>x.id===id); if(c&&name.trim()&&c.name!==name.trim()){ c.name=name.trim(); saveCfg(); } else render(); }
 function addCol(v){
-  if(!manageBoard) return;
+  if(!canWrite) return;
   const arr=CFG[cfgColsKey(v)], id="c"+Date.now().toString(36);
   arr.splice(arr.length-1,0,{id,name:"Nova coluna"}); saveCfg().then(()=>startRename(v,id)); setTimeout(()=>startRename(v,id),50);
 }
 
 function deleteCol(v,id){
   const arr=CFG[cfgColsKey(v)];
-  if(!manageBoard||FINAL_IDS.includes(id)||arr.length<=2) return;
+  if(!canWrite||FINAL_IDS.includes(id)||arr.length<=2) return;
   const next=clone(CFG);
   next[cfgColsKey(v)]=arr.filter(c=>c.id!==id);
   void saveCfg(next);
 }
 function startRename(v,id){
-  if(!manageBoard) return;
+  if(!canWrite) return;
   const board=$(view==="all"&&v==="onb"?"#overview-onboarding-board":"#board");
   const hEl=board.querySelector('.col[data-col="'+id+'"] .col-name'); if(!hEl) return;
   const old=hEl.textContent; editingCol=true;
@@ -115,7 +115,7 @@ function daysIn(t){ const d=new Date(t.etapaDesde||t.createdAt||Date.now()); ret
 function isStale(t){ return isOnb(t)&&t.status!=="entregue"&&daysIn(t)>STALE_DAYS; }
 function pendentes(t){ return (t.checklist||[]).filter(c=>!c.done); }
 
-let DB=null, canWrite=false, manageBoard=false, organizationReady=false, memberPhotosReady=false, allTeam=[];
+let DB=null, canWrite=false, organizationReady=false, memberPhotosReady=false, allTeam=[];
 let taskEpoch=0;
 let MODE="loading"; // loading | ok | offline
 let tasks=[]; let team=[];
@@ -231,7 +231,7 @@ function renderTabs(){
     const count=tasks.filter(t=>open(t)&&inView(t,id)).length;
     tabs.append(h("button",{class:"tab",role:"tab","aria-selected":String(view===id),type:"button",onclick:()=>selectView(id),ondblclick:()=>{ if(id!=="all") openBoardCfg(); },title:id==="all"?null:"Clique duas vezes para editar"},n,h("span",{class:"n"},count)));
   });
-  if(manageBoard&&MODE==="ok") tabs.append(h("button",{class:"tab tab-add",type:"button",title:"Adicionar ou editar abas",onclick:openBoardCfg},"+ Aba"));
+  if(canWrite&&MODE==="ok") tabs.append(h("button",{class:"tab tab-add",type:"button",title:"Adicionar ou editar abas",onclick:openBoardCfg},"+ Aba"));
 }
 function renderFilters(){
   const sel=$("#fResp"), cur=F.resp; sel.replaceChildren(h("option",{value:""},"Todos os responsáveis"),h("option",{value:"__none"},"Sem responsável"));
@@ -356,8 +356,8 @@ function renderBoard(){
   emptySector.hidden=true;
 
   $("#newBtn").disabled=!canWrite || MODE!=="ok";
-  $("#teamBtn").hidden=!manageBoard || MODE!=="ok";
-  $("#cfgBtn").hidden=!manageBoard || MODE!=="ok";
+  $("#teamBtn").hidden=!canWrite || MODE!=="ok";
+  $("#cfgBtn").hidden=!canWrite || MODE!=="ok";
   if(MODE!=="ok"){
     board.style.removeProperty("--ncol");
     board.append(connectionPanel());
@@ -389,11 +389,11 @@ function renderColumns(board,list,sector){
     if(!items.length) body.append(h("div",{class:"empty"},c.id==="done"?"Nada concluído ainda.":c.id==="entregue"?"Nenhum cliente entregue ainda.":onb?"Nenhum cliente nesta etapa.":"Nenhuma tarefa aqui."));
     if(canWrite&&c.id!=="done"&&c.id!=="entregue") body.append(h("button",{class:"add-inline",type:"button",onclick:()=>newTask(c.id,sector)},onb?"+ Novo cliente":"+ Adicionar tarefa"));
     const fin=FINAL_IDS.includes(c.id); let armed=false;
-    const del=!manageBoard||fin||cols.length<=2?null:h("button",{class:"col-x",type:"button",title:"Excluir coluna","aria-label":"Excluir coluna "+c.name,onclick:e=>{
+    const del=!canWrite||fin||cols.length<=2?null:h("button",{class:"col-x",type:"button",title:"Excluir coluna","aria-label":"Excluir coluna "+c.name,onclick:e=>{
       if(!armed){ armed=true; del.textContent=items.length?"Excluir? cards vão para "+cols.find(x=>x.id!==c.id).name:"Excluir?"; del.classList.add("armed"); setTimeout(()=>{ armed=false; if(del.isConnected){ del.textContent="✕"; del.classList.remove("armed"); } },4000); return; }
       deleteCol(sector,c.id); }},"✕");
     const col=h("section",{class:"col","aria-label":c.name,"data-col":c.id},
-      h("div",{class:"col-h"},h("h2",null,manageBoard?h("button",{class:"col-name",type:"button",title:"Clique para renomear",onclick:()=>startRename(sector,c.id)},c.name):c.name),h("span",{class:"col-r"},h("span",{class:"n"},items.length),del)),body);
+      h("div",{class:"col-h"},h("h2",null,canWrite?h("button",{class:"col-name",type:"button",title:"Clique para renomear",onclick:()=>startRename(sector,c.id)},c.name):c.name),h("span",{class:"col-r"},h("span",{class:"n"},items.length),del)),body);
     col.addEventListener("dragover",e=>{
       if(!canWrite||!e.dataTransfer.types.includes("text/plain")) return;
       e.preventDefault(); clearCardDropMarks(); col.classList.add("over");
@@ -417,7 +417,7 @@ function renderColumns(board,list,sector){
     });
     board.append(col);
   });
-  if(!manageBoard) return;
+  if(!canWrite) return;
   board.style.setProperty("--ncol",cols.length+1);
   board.append(h("div",{class:"col-add"},h("button",{class:"add-inline",type:"button",onclick:()=>addCol(sector)},"+ Nova coluna")));
 }
@@ -1093,7 +1093,7 @@ const button=e.currentTarget;button.disabled=true;
 
 /* ---------- modal de abas e colunas ---------- */
 function openBoardCfg(){
-  if(MODE!=="ok"||!manageBoard) return;
+  if(MODE!=="ok"||!canWrite) return;
   flush(); draft=null; const W=clone(CFG); const m=$("#modal");
   const err=h("div",{class:"hint",style:"grid-column:1/-1;color:var(--crit)"});
   const used=id=>tasks.filter(t=>t.setor===id).length;
@@ -1165,7 +1165,7 @@ async function memberThumbnail(file){
   }finally{ image.close(); }
 }
 function openTeam(){
-  if(MODE!=="ok"||!manageBoard) return;
+  if(MODE!=="ok"||!canWrite) return;
   draft=null; const m=$("#modal"); m.replaceChildren();
   const list=h("div",{class:"team-list"});
   function renderList(){
@@ -1186,6 +1186,26 @@ function openTeam(){
   const nm=h("input",{id:"tmName",maxlength:100,placeholder:"Nome e sobrenome","aria-label":"Nome e sobrenome"});
   const addButton=h("button",{class:"btn primary",type:"button",onclick:()=>add()},"Adicionar integrante");
   const err=h("div",{class:"hint","aria-live":"polite",style:"grid-column:1/-1;color:var(--crit)"});
+  let newPhoto=null;
+  const photoInput=h("input",{type:"file",accept:"image/*",hidden:true});
+  const photoPreview=h("span",{class:"team-photo-preview"});
+  const photoButton=h("button",{class:"btn",type:"button",onclick:()=>photoInput.click()},"Foto (opcional)");
+  const removeNewPhoto=h("button",{class:"btn ghost small",type:"button",onclick:()=>previewPhoto(null)},"Limpar foto");
+  function previewPhoto(photo){
+    newPhoto=photo;
+    photoPreview.replaceChildren();
+    if(photo) photoPreview.append(h("span",{class:"av ph"},h("img",{src:photo,alt:"Foto selecionada"})),removeNewPhoto);
+    photoButton.textContent=photo?"Trocar foto selecionada":"Foto (opcional)";
+  }
+  photoInput.addEventListener("change",async()=>{
+    const file=photoInput.files[0]; photoInput.value="";
+    if(!file) return;
+    err.textContent="";
+    addButton.disabled=photoButton.disabled=removeNewPhoto.disabled=true;
+    try{ previewPhoto(await memberThumbnail(file)); }
+    catch{ err.textContent="Não foi possível abrir a imagem. Tente uma foto JPG ou PNG."; }
+    finally{ addButton.disabled=photoButton.disabled=removeNewPhoto.disabled=false; }
+  });
   function photoControl(person){
     const input=h("input",{type:"file",accept:"image/*",hidden:true});
     const photoLabel=person.foto?"Trocar foto":"Adicionar foto";
@@ -1219,24 +1239,29 @@ function openTeam(){
     if(!n){ err.textContent="Escreva o nome e o sobrenome."; return; }
     if(team.some(p=>(p.name||"").toLowerCase()===n.toLowerCase())){ err.textContent="Essa pessoa já está na equipe."; return; }
     err.textContent="";
-    addButton.disabled=true;
+    addButton.disabled=photoButton.disabled=removeNewPhoto.disabled=true;
     try{
-      await DB.addMember(n);
-      await refreshTeam();
+      const member=await DB.addMember(n,newPhoto);
+      taskEpoch+=1;
+      allTeam=[...allTeam.filter(p=>p.email!==member.email),member].sort((a,b)=>a.name.localeCompare(b.name,"pt-BR"));
+      team=allTeam.filter(p=>p.active);
+      redrawTasks();
       nm.value="";
+      previewPhoto(null);
       renderList();
       nm.focus();
     }catch(error){
       err.textContent="Não foi possível adicionar o integrante.";
       reportError("Falha ao adicionar o membro.",error);
-    }finally{ addButton.disabled=false; }
+    }finally{ addButton.disabled=photoButton.disabled=removeNewPhoto.disabled=false; }
   };
   nm.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();add();}});
   renderList();
   m.append(
     h("div",{class:"m-h"},h("h3",{id:"mTitle"},"Equipe do operacional"),h("button",{class:"btn ghost",type:"button","aria-label":"Fechar",onclick:closeScrim},"✕")),
     h("div",{class:"m-b"},list,
-      h("div",{class:"team-add"},nm,addButton),err),
+      h("div",{class:"team-add"},nm,memberPhotosReady&&photoButton,addButton,
+        memberPhotosReady&&photoInput,memberPhotosReady&&photoPreview),err),
     h("div",{class:"m-f"},h("span"),h("button",{class:"btn primary",type:"button",onclick:closeScrim},"Fechar")));
   openScrim();
 }
@@ -1261,14 +1286,8 @@ $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeScrim()
 document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("#viewer").classList.contains("open")){ closeViewer(); return; } if(e.key==="Escape"&&$("#scrim").classList.contains("open")) closeScrim(); });
 
 setInterval(()=>{ if(MODE==="ok"&&!$("#scrim").classList.contains("open")) render(); },60000);
-const requestedManagement=new URLSearchParams(location.hash.slice(1)).get("acesso");
-let managementToken=requestedManagement;
-try {
-  if(requestedManagement) sessionStorage.setItem("great-board-management",requestedManagement);
-  else managementToken=sessionStorage.getItem("great-board-management");
-}catch{}
-if(requestedManagement) history.replaceState(history.state,"",location.pathname+location.search);
-DB=snapshot?createOfflineStore(snapshot):createStore(managementToken);
+if(new URLSearchParams(location.hash.slice(1)).has("acesso")) history.replaceState(history.state,"",location.pathname+location.search);
+DB=snapshot?createOfflineStore(snapshot):createStore();
 if(snapshot){
   const note=$("#offline-note");
   note.hidden=false;
@@ -1285,6 +1304,7 @@ function connectionPanel(){
 
 async function refreshTeam(){
   allTeam=await DB.listTeam();
+  taskEpoch+=1;
   team=allTeam.filter(m=>m.active);
   redrawTasks();
 }
@@ -1306,22 +1326,20 @@ async function synchronizeBoard(initial=false){
   const startedAt=taskEpoch;
   if(initial){ MODE="loading"; setStatus("Carregando quadro…"); render(); }
   try{
-    const [rows,members,config,rights,organization]=await Promise.all([
-      DB.listTasks(),DB.listTeam(),DB.config(),initial?DB.permissions():null,
-      initial?DB.organizationReady().catch(()=>false):null
+    const [rows,members,config,organization,photos]=await Promise.all([
+      DB.listTasks(),DB.listTeam(),DB.config(),
+      initial?DB.organizationReady().catch(()=>false):null,
+      initial?DB.memberPhotosReady().catch(()=>false):null
     ]);
     if(startedAt!==taskEpoch||chains.size||saveTimer) return;
     const previous=JSON.stringify([tasks,allTeam,CFG]);
     tasks=rows; allTeam=members; team=allTeam.filter(m=>m.active);
     applyCfg(config);
-    if(rights){
-      manageBoard=rights.manage===true;
-      if(manageBoard) memberPhotosReady=await DB.memberPhotosReady().catch(()=>false);
-    }
     if(organization!==null) organizationReady=organization;
+    if(photos!==null) memberPhotosReady=photos;
     const loaded=MODE!=="ok";
     MODE="ok"; canWrite=true;
-    $("#account").textContent=snapshot?"Cópia local":manageBoard?"Administração":"Acesso público";
+    $("#account").textContent=snapshot?"Cópia local":"Acesso público";
     $("#exportHtml").hidden=false;
     $("#exportBoard").hidden=false;
     if(loaded||previous!==JSON.stringify([tasks,allTeam,CFG])){

@@ -1,17 +1,10 @@
-import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
+import { createHmac } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import publicConfig from './supabase-public.json' with { type: 'json' };
-const linkHash = Buffer.from('382ac977d7ba8f604fcea25faeb38ab4db920ac6f2622707d47c97b3852c9303', 'hex');
 const accountId = '88a713977db193f52f';
 const accountName = 'Equipe GREAT';
 const email = 'portal-' + accountId + '@great-access.example.com';
 const clientOptions = { auth: { persistSession: false, autoRefreshToken: false, detectSessionInUrl: false } };
-export function validManagementToken(token) {
-  if (typeof token !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(token)) return false;
-  const received = createHash('sha256').update(token).digest();
-  return timingSafeEqual(received, linkHash);
-}
-
 function ownsAccount(user) {
   return user?.email?.toLowerCase() === email && user.app_metadata?.great_team_access === accountId;
 }

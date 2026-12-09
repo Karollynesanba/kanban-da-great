@@ -1,4 +1,4 @@
-import { openServerSession, validManagementToken } from './access.mjs';
+import { openServerSession } from './access.mjs';
 import { createStore } from './store.mjs';
 
 let currentStore;
@@ -24,11 +24,14 @@ const natural = (value, max) => Number.isSafeInteger(value) && value >= 0 && val
 const noArgs = args => args.length === 0;
 const oneId = args => args.length === 1 && id(args[0]);
 const oneUUID = args => args.length === 1 && uuid(args[0]);
-const publicActions = {
+const memberPhoto = photo => text(photo, 100000) && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo);
+const actions = {
   listTasksPage: ([start, limit]) => natural(start, 200_000) && natural(limit, 100) && limit >= 1,
   listTeam: noArgs,
   organizationReady: noArgs,
   memberPhotosReady: noArgs,
+  addMember: ([name, photo]) => typeof name === 'string' && text(name.trim(), 100) &&
+    (photo == null || memberPhoto(photo)),
   config: noArgs,
   getTask: oneId,
   saveTask: ([next, previous]) => object(next) && id(next.id) && text(next.title, 500) &&
@@ -53,14 +56,10 @@ const publicActions = {
   removeAttachment: oneUUID,
   signDownload: oneUUID,
   copyAttachments: ([source, destination]) => id(source) && id(destination) && source !== destination,
-  exportBoard: noArgs
-};
-const managementActions = {
+  exportBoard: noArgs,
   saveConfig: ([config]) => object(config) && Array.isArray(config.tabs) && Array.isArray(config.cols) && Array.isArray(config.onbCols),
-  addMember: ([name]) => text(name, 100),
   removeMember: oneUUID,
-  setMemberPhoto: ([memberId, photo]) => uuid(memberId) && (photo === null ||
-    (text(photo, 100000) && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)))
+  setMemberPhoto: ([memberId, photo]) => uuid(memberId) && (photo === null || memberPhoto(photo))
 };
 const maxBody = 256 * 1024;
 const json = (data, status = 200) => Response.json(data, {
@@ -82,15 +81,12 @@ export async function handleOperational(request, loadStore = getStore) {
   try { body = JSON.parse(new TextDecoder().decode(bytes)); }
   catch { return json({ error: 'Solicitação inválida.' }, 400); }
 
-  const { action, args, managementToken } = body ?? {};
+  const { action, args } = body ?? {};
   if (typeof action !== 'string') return json({ error: 'Operação inválida.' }, 400);
-  if (action === 'permissions') return json({ data: { manage: validManagementToken(managementToken) } });
-  const manage = Object.hasOwn(managementActions, action);
-  const actions = manage ? managementActions : publicActions;
+  if (action === 'permissions') return json({ data: { manage: true } });
   if (!Object.hasOwn(actions, action) || !Array.isArray(args) || !actions[action](args)) {
     return json({ error: 'Operação inválida.' }, 400);
   }
-  if (manage && !validManagementToken(managementToken)) return json({ error: 'Acesso de administração necessário.' }, 403);
 
   try {
     const store = await loadStore();

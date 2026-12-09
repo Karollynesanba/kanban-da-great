@@ -19,7 +19,6 @@ function createOfflineStore(snapshot) {
 
   return {
     offline: true,
-    permissions: async () => ({ manage: true }),
     organizationReady: async () => true,
     memberPhotosReady: async () => true,
     listTasks: async () => copy(data.tasks),
@@ -37,9 +36,11 @@ function createOfflineStore(snapshot) {
       }
       save();
     },
-    addMember: async name => {
-      data.team.push({ email: uid(), name, active: true });
+    addMember: async (name, foto) => {
+      const member = { email: uid(), name, active: true, foto: foto ?? null };
+      data.team.push(member);
       save();
+      return copy(member);
     },
     removeMember: async id => { getMember(id).active = false; save(); },
     setMemberPhoto: async (id, foto) => { getMember(id).foto = foto; save(); },
