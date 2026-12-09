@@ -1,7 +1,7 @@
 import { createHash, createHmac, timingSafeEqual } from 'node:crypto';
 import { createClient } from '@supabase/supabase-js';
 import publicConfig from './supabase-public.json' with { type: 'json' };
-const linkHash = Buffer.from('edd507956463f7e5a66d484f8917985d722b6121a06891aca948c6d993c5759c', 'hex');
+const linkHash = Buffer.from('382ac977d7ba8f604fcea25faeb38ab4db920ac6f2622707d47c97b3852c9303', 'hex');
 const accountId = '88a713977db193f52f';
 const accountName = 'Equipe GREAT';
 const email = 'portal-' + accountId + '@great-access.example.com';
