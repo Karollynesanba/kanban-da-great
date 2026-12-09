@@ -2,7 +2,7 @@ import config from './config.js';
 
 const mutations = [
   'saveConfig', 'addMember', 'removeMember', 'deleteTask',
-  'editChecklist', 'comment', 'removeAttachment', 'copyAttachments'
+  'editChecklist', 'reorderCards', 'setMemberPhoto', 'comment', 'removeAttachment', 'copyAttachments'
 ];
 const taskKeys = [
   'id', 'title', 'setor', 'cat', 'status', 'prio', 'prazo', 'hora', 'resps', 'cliente', 'link',
@@ -36,6 +36,7 @@ export function createStore(managementToken) {
   return {
     ...Object.fromEntries(mutations.map(name => [name, (...args) => call(name, ...args)])),
     permissions: () => call('permissions'),
+    organizationReady: () => call('organizationReady'),
     listTeam: () => call('listTeam'),
     config: () => call('config'),
     getTask: id => call('getTask', id),

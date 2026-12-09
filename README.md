@@ -8,7 +8,7 @@ As tarefas e os anexos do Quadro Operacional podem ser acessados e editados por 
 
 1. No painel do seu projeto Supabase, abra **SQL Editor** e selecione **New query**.
 2. Em um banco sem o Kanban, execute **kanban-supabase.sql**. Se o Kanban já estiver instalado, mantenha o banco atual. Em uma instalação anterior à correção da gravação, aplique apenas **supabase/kanban-corrigir-gravacao.sql**.
-3. Para instalar o Quadro Operacional, rode os cinco arquivos numerados de **supabase/migrations/** em ordem, uma vez por projeto. Se já tiver aplicado algum deles, continue a partir do próximo.
+3. Para instalar o Quadro Operacional, rode os arquivos numerados de **supabase/migrations/** em ordem, uma vez por projeto. Se já tiver aplicado algum deles, continue a partir do próximo.
 4. Em **Authentication**, mantenha o cadastro público e o login anônimo desligados e o provedor **Email** habilitado para a conta técnica usada pelo servidor. O acesso ao quadro pelo navegador é direto.
 5. Para a limpeza e a duplicação de arquivos, implante a Edge Function **attachment-worker** e configure o segredo seguindo **supabase/configuracao-manual.sql**. Use `GREAT_ATTACHMENT_WORKER_SECRET` como nome do segredo da função, com o mesmo valor registrado no Vault. Use pelo menos 32 caracteres aleatórios.
 
@@ -22,7 +22,9 @@ As tabelas de cartões e membros ficam no esquema `kanban_app`. As funções usa
 
 Para recuperar os dados do Kanban antigo, use **Exportar JSON** no arquivo HTML original e **Importar JSON** no site. Os registros do Quadro Operacional original estavam no banco que o HTML acessava no Claude. Para trazê-los, obtenha o export desse banco com `tasks` e `config/board` e `config/team`, além dos arquivos originais dos anexos. Os SQLs criam a estrutura e as configurações padrão.
 
-Para conferir o export, rode `npm run importar -- export.json`. Em um Supabase de teste, acrescente `--aplicar` para gravar. Quando houver anexos, informe `--arquivos PASTA` e salve cada arquivo com o ID original como nome. `--configuracao` também aplica as abas e colunas exportadas. As tarefas com IDs já existentes são preservadas.
+O botão **Exportar HTML** baixa uma cópia editável no navegador. As alterações nessa cópia são locais e os arquivos dos anexos continuam disponíveis no quadro online.
+
+Para conferir um export, rode `npm run importar -- export.json` ou `npm run importar -- export.html`. Em um Supabase de teste, acrescente `--aplicar` para gravar. Quando houver anexos, informe `--arquivos PASTA` e salve cada arquivo com o ID original como nome. `--configuracao` também aplica as abas e colunas exportadas. As tarefas com IDs já existentes são preservadas.
 
 ## Publicar na Vercel
 

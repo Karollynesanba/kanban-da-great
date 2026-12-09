@@ -31,7 +31,7 @@ function task(row) {
       .sort((a, b) => a.at.localeCompare(b.at)),
     anexos: (row.task_attachments ?? []).map(attachment),
     createdAt: row.created_at, createdBy: row.created_by_nome, updatedAt: row.updated_at,
-    doneAt: row.done_at, etapaDesde: row.etapa_desde
+    doneAt: row.done_at, etapaDesde: row.etapa_desde, ordem: row.ordem ?? null
   };
 }
 
@@ -63,8 +63,17 @@ export function createStore(client, admin) {
       return rows.map(task);
     },
     async listTeam() {
-      const rows = read(await client.from('team_members').select('id,nome,ativo').order('nome'));
-      return rows.map(row => ({ email: row.id, name: row.nome, active: row.ativo }));
+      const selection = await client.from('team_members').select('id,nome,ativo,foto').order('nome');
+      const rows = read(selection.error?.code === '42703'
+        ? await client.from('team_members').select('id,nome,ativo').order('nome')
+        : selection);
+      return rows.map(row => ({ email: row.id, name: row.nome, active: row.ativo, foto: row.foto ?? null }));
+    },
+    async organizationReady() {
+      const result = await client.from('tasks').select('ordem').limit(0);
+      if (result.error?.code === '42703') return false;
+      read(result);
+      return true;
     },
     async config() {
       return read(await client.from('board_config').select('data').eq('id', 'board').single()).data;
@@ -77,6 +86,9 @@ export function createStore(client, admin) {
     },
     async removeMember(id) {
       read(await client.from('team_members').update({ ativo: false }).eq('id', id).select('id').single());
+    },
+    async setMemberPhoto(id, foto) {
+      read(await client.from('team_members').update({ foto }).eq('id', id).select('id').single());
     },
     async saveTask(next, previous) {
       if (!previous) {
@@ -97,11 +109,15 @@ export function createStore(client, admin) {
       read(await client.from('tasks').delete().eq('id', id).select('id').single());
     },
     async editChecklist(id, action, item, index) {
+      if (['adicionar-varios', 'atribuir', 'mover'].includes(action)) {
+        return rpc('organizar_checklist', { p_task_id: id, p_acao: action, p_dados: item });
+      }
       const args = { p_task_id: id, p_acao: action };
       if (action === 'adicionar') args.p_texto = item.t;
       else Object.assign(args, { p_indice: index, p_item_id: item.id, p_done: item.done });
       return rpc('editar_checklist', args);
     },
+    reorderCards: (status, onb, ids) => rpc('ordenar_cartoes', { p_status: status, p_onb: onb, p_ids: ids }),
     async comment(id, comment) {
       read(await client.from('task_comments').insert({ id: comment.id, task_id: id, texto: comment.text }));
     },

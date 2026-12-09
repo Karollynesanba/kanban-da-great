@@ -102,6 +102,45 @@ main:has(#overview-onboarding:not([hidden])) .board{height:clamp(260px,50vh,520p
 
 .card{min-width:0;background:var(--surface);border:1px solid var(--line);border-radius:8px;padding:10px 11px 10px 14px;cursor:pointer;position:relative;display:flex;flex-direction:column;gap:7px;text-align:left;width:100%}
 .card:hover{border-color:var(--muted)}
+.card .meta{padding-right:22px}
+.card-x{position:absolute;z-index:1;top:6px;right:6px;border:0;background:transparent;color:var(--muted);border-radius:6px;padding:4px;cursor:pointer;display:grid;place-items:center;opacity:0;font:600 11.5px var(--f-body)}
+.card:hover .card-x,.card:focus-within .card-x,.card-x.armed{opacity:1}
+.card-x:hover,.card-x.armed{color:var(--crit);background:#fde8eb}
+@media (hover:none){.card-x{opacity:.65}}
+.card.drop-before{box-shadow:0 -3px 0 0 var(--accent)}
+.card.drop-after{box-shadow:0 3px 0 0 var(--accent)}
+.ck-x{border:0;background:transparent;color:var(--muted);border-radius:6px;padding:5px;cursor:pointer;display:grid;place-items:center;flex:none}
+.ck-x:hover{color:var(--crit);background:#fde8eb}
+.ck-in{flex:1;padding:8px 10px;border:1px solid var(--line);border-radius:7px;background:var(--surface);resize:none;min-height:38px;line-height:1.4}
+.ck-row{align-items:flex-start}
+.av.ph{padding:0;overflow:hidden;background:var(--col)}
+.av.ph img{width:100%;height:100%;object-fit:cover;display:block;border-radius:50%}
+.ck .ck-resp,.ck .ck-resp span{flex:none!important}
+.ck-resp{position:relative;flex:none;display:inline-grid;cursor:pointer}
+.ck-resp .av{width:24px;height:24px;font-size:10px}
+.ck-resp.empty .av{opacity:.55}
+.ck-resp:hover .av{opacity:1;box-shadow:0 0 0 2px var(--accent-soft)}
+.ck-resp select{position:absolute;inset:0;opacity:0;cursor:pointer;width:100%;height:100%;font-size:16px}
+.ck-resp:focus-within .av{outline:2px solid var(--accent);outline-offset:1px}
+.tm-foto{display:flex;flex-direction:column;align-items:center;gap:2px}
+.tm-av{position:relative;border:0;background:none;padding:0;cursor:pointer;border-radius:50%}
+.tm-av .av{width:40px;height:40px;font-size:14px}
+.tm-cam{position:absolute;inset:0;border-radius:50%;background:rgba(39,25,28,.55);color:#fff;font-size:10.5px;font-weight:600;display:grid;place-items:center;opacity:0;transition:opacity .15s}
+.tm-av:hover .tm-cam,.tm-av:focus-visible .tm-cam{opacity:1}
+.tm-rm{font-size:11px;font-weight:500;color:var(--muted)}
+.ck-h{border:0;background:transparent;color:var(--muted);cursor:grab;padding:4px 3px;border-radius:5px;font:700 13px/1 var(--f-body);letter-spacing:-2px;flex:none;touch-action:none}
+.ck-h:hover{background:var(--col);color:var(--ink)}
+.ck.dragging{opacity:.4}
+.ck.ck-before{box-shadow:0 -2px 0 0 var(--accent)}
+.ck.ck-after{box-shadow:0 2px 0 0 var(--accent)}
+.dup{display:inline-flex;align-items:center;gap:6px}
+.dup-n{width:62px;padding:7px 8px;border:1px solid var(--line);border-radius:7px;background:var(--surface);text-align:center}
+.notify[hidden],.roles[hidden]{display:none}
+.desc-ic{display:inline-grid;place-items:center;color:var(--muted)}
+.field textarea.desc-full{resize:none;overflow:hidden;line-height:1.5}
+.card-open{position:absolute;inset:0;border:0;background:transparent;cursor:pointer;border-radius:inherit}
+.card:has(.card-x) .meta{min-height:24px}
+.ck-note:empty{display:none}
 .card.dragging{opacity:.45}
 .card::before{content:"";position:absolute;left:0;top:8px;bottom:8px;width:4px;border-radius:0 3px 3px 0;background:var(--prio,transparent)}
 .card .meta{display:flex;flex-wrap:wrap;gap:5px;align-items:center}
@@ -243,6 +282,7 @@ table.csv th{background:var(--accent-soft);position:sticky;top:0}
     </div>
     <div class="actions">
       <span id="account"></span>
+      <button class="btn" id="exportHtml" type="button" hidden>Exportar HTML</button>
       <button class="btn" id="exportBoard" type="button" hidden>Exportar JSON</button>
       <div class="me"><label for="meSel">Você:</label><select id="meSel"></select></div>
       <button class="btn" id="cfgBtn" type="button">Editar abas e colunas</button>
@@ -270,6 +310,7 @@ table.csv th{background:var(--accent-soft);position:sticky;top:0}
   <span class="status" id="status">Conectando…</span>
 </div>
 <div class="banner" id="banner" hidden></div>
+<div class="banner" id="offline-note" hidden></div>
 
 <div class="banner" id="sector-empty" hidden>Esta aba está vazia com os filtros atuais. <button class="btn" id="show-all-tasks" type="button">Abrir a aba Todos</button></div>
 <main>

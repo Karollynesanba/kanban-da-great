@@ -25,11 +25,12 @@ const server = createServer(async (incoming, outgoing) => {
     const pathname = url.pathname;
     const isOperational = ['/', '/index.html', '/operacional', '/operacional/'].includes(pathname);
     const script = /^\/operacional\/(?:app|data|config|supabase)\.js$/.test(pathname);
-    if (incoming.method === 'GET' && (isOperational || script)) {
+    const exportTemplate = pathname === '/operacional/export-template.html';
+    if (incoming.method === 'GET' && (isOperational || script || exportTemplate)) {
       const localPath = isOperational ? './public/operacional/index.html' : './public' + pathname;
       const content = await readFile(new URL(localPath, import.meta.url)).catch(() => null);
       if (!content) return outgoing.writeHead(404).end();
-      const type = isOperational ? 'text/html' : 'text/javascript';
+      const type = script ? 'text/javascript' : 'text/html';
       outgoing.writeHead(200, { ...staticHeaders, 'Content-Type': type + '; charset=utf-8' }).end(content);
       return;
     }

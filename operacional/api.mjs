@@ -27,6 +27,7 @@ const oneUUID = args => args.length === 1 && uuid(args[0]);
 const publicActions = {
   listTasksPage: ([start, limit]) => natural(start, 200_000) && natural(limit, 100) && limit >= 1,
   listTeam: noArgs,
+  organizationReady: noArgs,
   config: noArgs,
   getTask: oneId,
   saveTask: ([next, previous]) => object(next) && id(next.id) && text(next.title, 500) &&
@@ -34,9 +35,16 @@ const publicActions = {
   deleteTask: oneId,
   editChecklist: ([taskId, action, item, index]) => id(taskId) && object(item) && (
     action === 'adicionar' ? text(item.t, 2000) :
+    action === 'adicionar-varios' ? Array.isArray(item.lines) && item.lines.length >= 1 &&
+      item.lines.length <= 100 && item.lines.every(line => text(line, 2000)) :
+    action === 'atribuir' ? uuid(item.id) && (item.resp === null || uuid(item.resp)) :
+    action === 'mover' ? uuid(item.id) && uuid(item.target) && typeof item.after === 'boolean' :
       ['marcar', 'remover'].includes(action) && uuid(item.id) && natural(index, 10000) &&
       (action === 'remover' || typeof item.done === 'boolean')
   ),
+  reorderCards: ([status, onb, ids]) => id(status) && typeof onb === 'boolean' &&
+    Array.isArray(ids) && ids.length > 0 && ids.length <= 5000 &&
+    new Set(ids).size === ids.length && ids.every(id),
   comment: ([taskId, value]) => id(taskId) && object(value) && uuid(value.id) && text(value.text, 12000),
   prepareUpload: ([taskId, name, type, size, fileId]) => id(taskId) && text(name, 255) &&
     ['application/pdf', 'text/csv'].includes(type) && natural(size, 20 * 1024 * 1024) && uuid(fileId),
@@ -49,7 +57,9 @@ const publicActions = {
 const managementActions = {
   saveConfig: ([config]) => object(config) && Array.isArray(config.tabs) && Array.isArray(config.cols) && Array.isArray(config.onbCols),
   addMember: ([name]) => text(name, 100),
-  removeMember: oneUUID
+  removeMember: oneUUID,
+  setMemberPhoto: ([memberId, photo]) => uuid(memberId) && (photo === null ||
+    (text(photo, 100000) && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo)))
 };
 const maxBody = 256 * 1024;
 const json = (data, status = 200) => Response.json(data, {
