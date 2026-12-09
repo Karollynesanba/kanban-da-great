@@ -37,6 +37,7 @@ export function createStore(managementToken) {
     ...Object.fromEntries(mutations.map(name => [name, (...args) => call(name, ...args)])),
     permissions: () => call('permissions'),
     organizationReady: () => call('organizationReady'),
+    memberPhotosReady: () => call('memberPhotosReady'),
     listTeam: () => call('listTeam'),
     config: () => call('config'),
     getTask: id => call('getTask', id),

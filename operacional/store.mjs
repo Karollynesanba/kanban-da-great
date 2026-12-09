@@ -75,6 +75,12 @@ export function createStore(client, admin) {
       read(result);
       return true;
     },
+    async memberPhotosReady() {
+      const result = await client.from('team_members').select('foto').limit(0);
+      if (result.error?.code === '42703') return false;
+      read(result);
+      return true;
+    },
     async config() {
       return read(await client.from('board_config').select('data').eq('id', 'board').single()).data;
     },

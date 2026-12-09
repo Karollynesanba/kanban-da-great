@@ -115,7 +115,7 @@ function daysIn(t){ const d=new Date(t.etapaDesde||t.createdAt||Date.now()); ret
 function isStale(t){ return isOnb(t)&&t.status!=="entregue"&&daysIn(t)>STALE_DAYS; }
 function pendentes(t){ return (t.checklist||[]).filter(c=>!c.done); }
 
-let DB=null, canWrite=false, manageBoard=false, organizationReady=false, allTeam=[];
+let DB=null, canWrite=false, manageBoard=false, organizationReady=false, memberPhotosReady=false, allTeam=[];
 let taskEpoch=0;
 let MODE="loading"; // loading | ok | offline
 let tasks=[]; let team=[];
@@ -266,11 +266,11 @@ function descriptionMark(t){
   mark.innerHTML=descriptionIcon;
   return mark;
 }
-function cardPeople(t,limit){
+function cardPeople(t){
   const ids=peopleOf(t);
-  if(!ids.length) return h("span",{class:"av none",title:"Sem responsável"},"?");
-  return h("span",{class:"avs"},ids.slice(0,limit).map(avatar),
-    ids.length>limit&&h("span",{class:"av"},"+"+(ids.length-limit)));
+  if(!ids.length) return null;
+  return h("ul",{class:"card-people","aria-label":"Responsáveis"},ids.map(id=>
+    h("li",null,avatar(id),h("span",null,nameOf(id)))));
 }
 function wireCard(el,t){
   el.append(h("button",{class:"card-open",type:"button","aria-label":t.title||"Abrir cartão",onclick:()=>openTask(t.id)}));
@@ -319,8 +319,8 @@ function onbCardEl(t){
         descriptionMark(t),
         cur.length>0&&!fim&&h("span",{style:"display:flex;align-items:center;gap:5px",title:"Itens desta etapa"},h("span",{class:"progress"},h("i",{style:"width:"+Math.round(cd/cur.length*100)+"%"})),cd+"/"+cur.length),
         h("span",{title:"Checklist completo"},all+"/"+ck.length+" no total"),
-        (t.comments||[]).length>0&&h("span",null,(t.comments.length)+" coment.")),
-      cardPeople(t,3)));
+        (t.comments||[]).length>0&&h("span",null,(t.comments.length)+" coment."))),
+    cardPeople(t));
   return wireCard(el,t);
 }
 function cardEl(t){
@@ -342,8 +342,8 @@ function cardEl(t){
         descriptionMark(t),
         ck.length>0&&h("span",{style:"display:flex;align-items:center;gap:5px"},h("span",{class:"progress"},h("i",{style:"width:"+Math.round(done/ck.length*100)+"%"})),done+"/"+ck.length),
         (t.comments||[]).length>0&&h("span",null,(t.comments.length)+" coment."),
-        (t.anexos||[]).length>0&&h("span",{title:"Anexos"},"📎 "+t.anexos.length)),
-      cardPeople(t,4)));
+        (t.anexos||[]).length>0&&h("span",{title:"Anexos"},"📎 "+t.anexos.length))),
+    cardPeople(t));
   return wireCard(el,t);
 }
 function renderBoard(){
@@ -1173,22 +1173,26 @@ function openTeam(){
     if(!team.length) list.append(h("div",{class:"hint"},"Nenhuma pessoa cadastrada. Adicione o nome e sobrenome de cada integrante do operacional."));
     team.forEach((p,i)=>{
       const open=tasks.filter(t=>peopleOf(t).includes(p.email)&&!FINAL_IDS.includes(t.status)).length;
-      list.append(h("div",{class:"tm"},organizationReady?photoControl(p):avatar(p.email),
-        h("div",null,h("div",{style:"font-weight:600"},p.name)),
+      list.append(h("div",{class:"tm"},
+        h("div",{class:"tm-person"},avatar(p.email),h("strong",null,p.name)),
         h("span",{class:"tag st"},open?open+(open>1?" abertas":" aberta"):"Sem tarefas"),
-        h("button",{class:"btn ghost small",type:"button",onclick:async()=>{ if(open&&!confirmArm[i]){ confirmArm[i]=true; renderList(); return; } try{await DB.removeMember(p.email);await refreshTeam();confirmArm.length=0;renderList();}catch(error){reportError("Falha ao remover o membro.",error);} }},
-          confirmArm[i]?"Remover mesmo ("+open+" abertas)":"Remover")));
+        h("div",{class:"tm-actions"},
+          memberPhotosReady&&photoControl(p),
+          h("button",{class:"btn ghost small",type:"button",onclick:async()=>{ if(open&&!confirmArm[i]){ confirmArm[i]=true; renderList(); return; } try{await DB.removeMember(p.email);await refreshTeam();confirmArm.length=0;renderList();}catch(error){reportError("Falha ao remover o membro.",error);} }},
+            confirmArm[i]?"Remover mesmo ("+open+" abertas)":"Remover integrante"))));
     });
   }
   const confirmArm=[];
-  const nm=h("input",{id:"tmName",placeholder:"Nome e sobrenome","aria-label":"Nome e sobrenome"});
-  const err=h("div",{class:"hint",style:"grid-column:1/-1;color:var(--crit)"});
+  const nm=h("input",{id:"tmName",maxlength:100,placeholder:"Nome e sobrenome","aria-label":"Nome e sobrenome"});
+  const addButton=h("button",{class:"btn primary",type:"button",onclick:()=>add()},"Adicionar integrante");
+  const err=h("div",{class:"hint","aria-live":"polite",style:"grid-column:1/-1;color:var(--crit)"});
   function photoControl(person){
     const input=h("input",{type:"file",accept:"image/*",hidden:true});
-    const pick=h("button",{class:"tm-av",type:"button","aria-label":"Trocar foto de "+person.name,
-      onclick:()=>input.click()},avatar(person.email),h("span",{class:"tm-cam"},"Foto"));
-    const remove=person.foto?h("button",{class:"linkbtn tm-rm",type:"button",
-      onclick:()=>setPhoto(null)},"Remover foto"):null;
+    const photoLabel=person.foto?"Trocar foto":"Adicionar foto";
+    const pick=h("button",{class:"btn small",type:"button","aria-label":photoLabel+" de "+person.name,
+      onclick:()=>input.click()},photoLabel);
+    const remove=person.foto?h("button",{class:"btn ghost small",type:"button",
+      "aria-label":"Remover foto de "+person.name,onclick:()=>setPhoto(null)},"Remover foto"):null;
     async function setPhoto(file){
       pick.disabled=true;
       if(remove) remove.disabled=true;
@@ -1199,7 +1203,7 @@ function openTeam(){
         await refreshTeam();
         if(list.isConnected) renderList();
       }catch(error){
-        err.textContent="Não foi possível salvar a foto. Tente um arquivo JPG ou PNG.";
+        err.textContent="Não foi possível salvar a foto de "+person.name+". Tente novamente com uma imagem JPG ou PNG.";
         reportError("Falha ao atualizar a foto.",error);
       }finally{ pick.disabled=false; if(remove) remove.disabled=false; }
     }
@@ -1207,22 +1211,32 @@ function openTeam(){
       const file=input.files[0]; input.value="";
       if(file) void setPhoto(file);
     });
-    return h("div",{class:"tm-foto"},pick,input,remove);
+    return [pick,input,remove];
   }
   const add=async()=>{
     const n=nm.value.trim().replace(/\s+/g," ");
+    if(addButton.disabled) return;
     if(!n){ err.textContent="Escreva o nome e o sobrenome."; return; }
     if(team.some(p=>(p.name||"").toLowerCase()===n.toLowerCase())){ err.textContent="Essa pessoa já está na equipe."; return; }
-    err.textContent=""; try{await DB.addMember(n);await refreshTeam();nm.value="";renderList();nm.focus();}catch(error){reportError("Falha ao adicionar o membro.",error);}
+    err.textContent="";
+    addButton.disabled=true;
+    try{
+      await DB.addMember(n);
+      await refreshTeam();
+      nm.value="";
+      renderList();
+      nm.focus();
+    }catch(error){
+      err.textContent="Não foi possível adicionar o integrante.";
+      reportError("Falha ao adicionar o membro.",error);
+    }finally{ addButton.disabled=false; }
   };
   nm.addEventListener("keydown",e=>{if(e.key==="Enter"){e.preventDefault();add();}});
   renderList();
   m.append(
     h("div",{class:"m-h"},h("h3",{id:"mTitle"},"Equipe do operacional"),h("button",{class:"btn ghost",type:"button","aria-label":"Fechar",onclick:closeScrim},"✕")),
     h("div",{class:"m-b"},list,
-      h("div",{class:"section-t"},"Adicionar pessoa"),
-      h("div",{class:"team-add"},nm,h("button",{class:"btn primary",type:"button",onclick:add},"Adicionar")),err,
-      h("div",{class:"hint",style:"grid-column:1/-1"},"Cadastre os responsáveis aqui. Os convites de acesso e as permissões são gerenciados no Supabase.")),
+      h("div",{class:"team-add"},nm,addButton),err),
     h("div",{class:"m-f"},h("span"),h("button",{class:"btn primary",type:"button",onclick:closeScrim},"Fechar")));
   openScrim();
 }
@@ -1300,7 +1314,10 @@ async function synchronizeBoard(initial=false){
     const previous=JSON.stringify([tasks,allTeam,CFG]);
     tasks=rows; allTeam=members; team=allTeam.filter(m=>m.active);
     applyCfg(config);
-    if(rights) manageBoard=rights.manage===true;
+    if(rights){
+      manageBoard=rights.manage===true;
+      if(manageBoard) memberPhotosReady=await DB.memberPhotosReady().catch(()=>false);
+    }
     if(organization!==null) organizationReady=organization;
     const loaded=MODE!=="ok";
     MODE="ok"; canWrite=true;

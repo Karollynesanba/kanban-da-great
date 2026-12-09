@@ -28,6 +28,7 @@ const publicActions = {
   listTasksPage: ([start, limit]) => natural(start, 200_000) && natural(limit, 100) && limit >= 1,
   listTeam: noArgs,
   organizationReady: noArgs,
+  memberPhotosReady: noArgs,
   config: noArgs,
   getTask: oneId,
   saveTask: ([next, previous]) => object(next) && id(next.id) && text(next.title, 500) &&
