@@ -70,6 +70,13 @@ function createOfflineStore(snapshot) {
       data.tasks = data.tasks.filter(task => task.id !== id);
       save();
     },
+    setTaskPinned: async (id, fixado) => {
+      const task = find(id);
+      if (!task || !['onb', 'onbtask'].includes(task.setor)) throw new Error('Cartão de cliente inexistente.');
+      task.fixado = fixado;
+      save();
+      return copy(task);
+    },
     reorderCards: async (status, onb, ids) => {
       const tasks = ids.map(find);
       if (tasks.some(task => !task || task.status !== status || isOnb(task) !== onb)) throw new Error('A coluna mudou.');

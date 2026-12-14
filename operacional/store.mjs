@@ -185,6 +185,18 @@ export function createStore(client, admin) {
     async deleteTask(id) {
       read(await client.from('tasks').delete().eq('id', id).select('id').single());
     },
+    async setTaskPinned(id, fixado) {
+      for (let attempt = 0; attempt < 5; attempt++) {
+        const row = read(await client.from('tasks').select('onb,updated_at')
+          .eq('id', id).in('setor', ['onb', 'onbtask']).single());
+        if ((row.onb?.fixado === true) === fixado) return getTask(id);
+        const saved = read(await admin.from('tasks').update({ onb: { ...row.onb, fixado } })
+          .eq('id', id).in('setor', ['onb', 'onbtask']).eq('updated_at', row.updated_at)
+          .select(taskFields).maybeSingle());
+        if (saved) return task(saved);
+      }
+      throw new Error('O cartão mudou durante a gravação.');
+    },
     async editChecklist(id, action, item, index) {
       if (['adicionar-varios', 'atribuir', 'mover'].includes(action)) {
         return rpc('organizar_checklist', { p_task_id: id, p_acao: action, p_dados: item });

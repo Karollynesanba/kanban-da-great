@@ -431,6 +431,8 @@ function sortTasks(a,b){
 }
 function sortColumn(items,status,onb){
   return items.sort((a,b)=>{
+    const pinnedOrder=Number(isClientPinned(b))-Number(isClientPinned(a));
+    if(pinnedOrder) return pinnedOrder;
     if(a.ordem!==b.ordem) return (a.ordem??0)-(b.ordem??0);
     if(!onb) return sortTasks(a,b);
     if(status==="entregue") return (b.doneAt||"").localeCompare(a.doneAt||"");
@@ -525,6 +527,32 @@ function cardPeople(t){
   return h("ul",{class:"card-people","aria-label":"Responsáveis"},ids.map(id=>
     h("li",null,avatar(id),h("span",null,nameOf(id)))));
 }
+function isClientPinned(task){
+  return (isOnb(task)||isOnbTask(task))&&task.fixado===true;
+}
+function clientPinButton(task){
+  if(!canWrite) return null;
+  const pinned=isClientPinned(task), name=task.cliente||task.title||"cliente";
+  const button=h("button",{class:"pin-client",type:"button","aria-pressed":String(pinned),
+    "aria-label":(pinned?"Desafixar ":"Fixar ")+name,onclick:async()=>{
+      const wasFocused=document.activeElement===button;
+      button.disabled=true;
+      try{
+        await enqueue(task.id,async()=>{
+          const saved=await DB.setTaskPinned(task.id,!pinned);
+          putTask(saved);
+          const restoreFocus=wasFocused&&(document.activeElement===button||document.activeElement===document.body);
+          redrawTasks();
+          if(restoreFocus) $(".card[data-id=\""+CSS.escape(task.id)+"\"] .pin-client")?.focus();
+          setStatus(pinned?"Cliente desafixado.":"Cliente fixado no topo da coluna.");
+        });
+      }catch(error){
+        button.disabled=false;
+        reportError("Falha ao atualizar a fixação do cliente.",error);
+      }
+    }},pinned?"Desafixar":"Fixar");
+  return button;
+}
 function wireCard(el,t){
   el.append(h("button",{class:"card-open",type:"button","aria-label":t.title||"Abrir cartão",onclick:()=>openTask(t.id)}));
   if(!canWrite) return el;
@@ -558,8 +586,9 @@ function wireCard(el,t){
 function onbCardEl(t){
   const ck=t.checklist||[], cur=ck.filter(c=>c.etapa===t.status), cd=cur.filter(c=>c.done).length, all=ck.filter(c=>c.done).length;
   const stale=isStale(t), days=daysIn(t), fim=t.status==="entregue";
-  const el=h("article",{class:"card"+(fim?" done":"")+(stale?" late":""),"data-id":t.id,draggable:canWrite?"true":"false",style:"--prio:"+(stale?"var(--crit)":fim?"var(--ok)":"var(--warn)")},
+  const el=h("article",{class:"card"+(isClientPinned(t)?" client-pinned":"")+(fim?" done":"")+(stale?" late":""),"data-id":t.id,draggable:canWrite?"true":"false",style:"--prio:"+(stale?"var(--crit)":fim?"var(--ok)":"var(--warn)")},
     h("div",{class:"meta"},
+      clientPinButton(t),
       t.pacote&&h("span",{class:"tag onb"},t.pacote),
       t.time&&h("span",{class:"tag"},t.time),
       t.reuniaoStatus&&h("span",{class:"tag"+(t.reuniaoStatus==="Realizada"?" ok":t.reuniaoStatus==="Não realizada"?" stale":"")},"Reunião "+t.reuniaoStatus.toLowerCase()),
@@ -582,8 +611,9 @@ function onbTaskCardEl(t){
   const nome=t.cliente||t.title||"(sem nome)";
   const fin=t.status==="done";
   const quem=s.atual&&(s.atual.resp?[s.atual.resp]:[...new Set(s.atual.itens.filter(i=>!i.done).map(i=>i.resp).filter(Boolean))]);
-  const el=h("article",{class:"card onbtask"+(fin?" done":"")+(ds==="late"?" late":""),"data-id":t.id,draggable:canWrite?"true":"false"},
+  const el=h("article",{class:"card onbtask"+(isClientPinned(t)?" client-pinned":"")+(fin?" done":"")+(ds==="late"?" late":""),"data-id":t.id,draggable:canWrite?"true":"false"},
     h("div",{class:"meta"},h("span",{class:"kind"},"ONBOARDING"),
+      clientPinButton(t),
       (t.prio==="urgente"||t.prio==="alta")&&h("span",{class:"tag",style:"color:"+p.c},p.n),
       s.lateMaes.length>0&&h("span",{class:"tag stale"},s.lateMaes.length===1?"Etapa atrasada":s.lateMaes.length+" etapas atrasadas")),
     h("div",{class:"title"},nome),
@@ -746,7 +776,7 @@ function renderColumns(board,list,sector){
     const body=h("div",{class:"col-b"});
 
     const recent = new Date(Date.now()-30*864e5).toISOString();
-    const shown = FINAL_IDS.includes(c.id) && !showOlder ? items.filter(t=>!t.doneAt||t.doneAt>=recent) : items;
+    const shown = FINAL_IDS.includes(c.id) && !showOlder ? items.filter(t=>isClientPinned(t)||!t.doneAt||t.doneAt>=recent) : items;
     shown.forEach(t=>body.append(cardEl(t)));
     if(shown.length<items.length) body.append(h("button",{class:"add-inline",type:"button",onclick:()=>{showOlder=true;renderBoard();}},"Ver mais antigos"));
     if(!items.length) body.append(h("div",{class:"empty"},c.id==="done"?"Nada concluído ainda.":c.id==="entregue"?"Nenhum cliente entregue ainda.":onb?"Nenhum cliente nesta etapa.":"Nenhuma tarefa aqui."));
@@ -908,7 +938,7 @@ function makeCopy(source,suffix){
   const c=clone(source);
   c.copyFrom=source.id; c.id=uid(); c.title=(c.title||"").slice(0,500-suffix.length)+suffix;
   if(c.status==="done") c.status=COLS[0].id;
-  for(const key of ["doneAt","updatedAt","proxGerada","visivelEm","ordem","repetirDias","serieId","instancia","autoHoje"]) delete c[key];
+  for(const key of ["doneAt","updatedAt","proxGerada","visivelEm","ordem","repetirDias","serieId","instancia","autoHoje","fixado"]) delete c[key];
   c.checklist=(c.checklist||[]).map(x=>Object.assign({t:x.t,done:false},x.etapa?{etapa:x.etapa}:{}));
   if(isOnb(c)){ c.status=ONB_COLS[0].id; c.etapaDesde=new Date().toISOString(); }
   if(isOnbTask(c)){

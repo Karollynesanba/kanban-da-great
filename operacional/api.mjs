@@ -50,6 +50,7 @@ const actions = {
   saveTask: ([next, previous]) => object(next) && id(next.id) && text(next.title, 500) && onboardingTask(next) &&
     (!previous || (object(previous) && previous.id === next.id && onboardingTask(previous))),
   deleteTask: oneId,
+  setTaskPinned: ([taskId, pinned]) => id(taskId) && typeof pinned === 'boolean',
   editChecklist: ([taskId, action, item, index]) => id(taskId) && object(item) && (
     action === 'adicionar' ? text(item.t, 2000) :
     action === 'adicionar-varios' ? Array.isArray(item.lines) && item.lines.length >= 1 &&

@@ -1,7 +1,7 @@
 import config from './config.js';
 
 const mutations = [
-  'saveConfig', 'saveModelo', 'addMember', 'removeMember', 'deleteTask',
+  'saveConfig', 'saveModelo', 'addMember', 'removeMember', 'deleteTask', 'setTaskPinned',
   'editChecklist', 'reorderCards', 'setMemberPhoto', 'comment', 'removeAttachment', 'copyAttachments'
 ];
 const taskKeys = [
