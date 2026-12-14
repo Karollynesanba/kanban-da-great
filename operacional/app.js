@@ -271,6 +271,42 @@ function maeStatus(m){
   return "todo";
 }
 const ST_LABEL={today:"Hoje",doing:"Em andamento",waiting:"Aguardando terceiros",done:"Concluída",todo:"A fazer"};
+const clientFlow=[
+  ["Head",[
+    ["Configurar grupo e adicionar membros",/^CONFIGURAR GRUPO/],
+    ["Agendar reunião com o cliente",/^AGENDAR REUNIAO/],
+    ["Apresentar a GREAT ao cliente",/^APRESENTAR REUNIAO|^APRESENTAR GREAT/],
+    ["Planejar campanha",/^PLANEJAR CAMPANHA/],
+    ["Apresentar campanha",/^APRESENTAR CAMPANHA/],
+    ["Validar campanha",/^(VALIDAR|APROVAR) CAMPANHA/]
+  ]],
+  ["Gestor",[
+    ["Estabelecer conexão",/^ESTABELECER CONEXAO|^CONECTAR (INSTAGRAM|FACEBOOK)/],
+    ["Estruturar o perfil",/^ESTRUTURAR (O )?PERFIL/],
+    ["Montar campanha",/^MONTAR CAMPANHA/],
+    ["Subir campanha",/^(SUBIR|PUBLICAR) CAMPANHA/]
+  ]],
+  ["Designer",[
+    ["Produzir conteúdos",/^PRODUZIR CONTEUDO/],
+    ["Validar conteúdo",/^(VALIDAR|APROVAR) CONTEUDO/]
+  ]],
+  ["Roteirista / editor de vídeo",[
+    ["Produzir roteiro",/^PRODUZIR ROTEIRO/],
+    ["Validar roteiro",/^(VALIDAR|APROVAR) ROTEIRO/],
+    ["Editar ou gravar vídeo",/^(EDITAR|GRAVAR).*VIDEO|^EDITAR\s*\/\s*GRAVAR/],
+    ["Validar vídeo",/^(VALIDAR|APROVAR) VIDEO/]
+  ]],
+  ["Monitor de atendimento",[
+    ["Criar grupo de atendimento",/^CRIAR GRUPO DE ATENDIMENTO/],
+    ["Enviar formulário ao cliente",/^ENVIAR FORMULARIO/],
+    ["Enviar script de atendimento",/^ENVIAR SCRIPT/],
+    ["Subir no Trello",/^SUBIR (NO|PARA O) TRELLO/],
+    ["Fazer conexão com atendimento",/^FAZER CONEXAO( COM ATENDIMENTO)?$/]
+  ]],
+  ["Atendente",[
+    ["Iniciar atendimento",/^INICIAR (O )?ATENDIMENTO/]
+  ]]
+];
 function onbStats(t){
   const maes=t.maes||[]; let total=0,done=0,maesOk=0;
   maes.forEach(m=>{ const n=m.itens.length, d=m.itens.filter(i=>i.done).length; total+=n; done+=d; if(n&&d===n) maesOk++; });
@@ -614,6 +650,8 @@ function onbTaskCardEl(t){
   const el=h("article",{class:"card onbtask"+(isClientPinned(t)?" client-pinned":"")+(fin?" done":"")+(ds==="late"?" late":""),"data-id":t.id,draggable:canWrite?"true":"false"},
     h("div",{class:"meta"},h("span",{class:"kind"},"ONBOARDING"),
       clientPinButton(t),
+      h("button",{class:"client-flow-shortcut",type:"button","aria-label":"Ver fluxo de "+nome,
+        onclick:()=>openTask(t.id,null,true)},"Ver fluxo"),
       (t.prio==="urgente"||t.prio==="alta")&&h("span",{class:"tag",style:"color:"+p.c},p.n),
       s.lateMaes.length>0&&h("span",{class:"tag stale"},s.lateMaes.length===1?"Etapa atrasada":s.lateMaes.length+" etapas atrasadas")),
     h("div",{class:"title"},nome),
@@ -918,6 +956,7 @@ function newTask(status,sector=view){
   draftIsNew=true; renderModal(); openScrim(); setTimeout(()=>{const i=$("#fTitle"); i&&i.focus();},30);
 }
 let FOCUS_MAE=null;
+let focusClientFlow=false, clientFlowOpen=false;
 function setDraftKind(kind){
   if(!draftIsNew||!draft) return;
   if(kind==="onboarding"&&!isOnbTask(draft)) draft={...draft,setor:ONBTASK_SETOR,cat:"Onboarding",maes:buildMaes(),hist:[],repetirDias:[]};
@@ -928,9 +967,10 @@ function setDraftKind(kind){
   renderModal(); $("#fTitle")?.focus();
 }
 
-function openTask(id,focusMae){
+function openTask(id,focusMae,showFlow=false){
   const t=tasks.find(x=>x.id===id); if(!t) return;
   FOCUS_MAE=focusMae??null;
+  focusClientFlow=clientFlowOpen=showFlow;
   draft=JSON.parse(JSON.stringify(t)); draft.resps=respsOf(draft).slice(); draft.hora=draft.hora||""; draft.checklist=draft.checklist||[]; draft.anexos=Array.isArray(draft.anexos)?draft.anexos:[]; draft.comments=draft.comments||[];
   draftBase=clone(draft); draftIsNew=false; renderModal(); openScrim();
 }
@@ -1084,7 +1124,9 @@ function openScrim(){ $("#scrim").classList.add("open"); }
 function closeScrim(){
   flush();
   if(draftIsNew&&draft) pendingFiles.delete(draft.id);
-  $("#scrim").classList.remove("open"); $("#modal").classList.remove("wide"); draft=null; draftBase=null; render();
+  $("#scrim").classList.remove("open"); $("#modal").classList.remove("wide"); draft=null; draftBase=null;
+  focusClientFlow=clientFlowOpen=false;
+  render();
 }
 
 function field(label,ctrl,full,id){ return h("div",{class:"field"+(full?" full":"")},h("label",{for:id},label),ctrl); }
@@ -1100,6 +1142,38 @@ function notifyText(){
     "Prioridade: "+(PRIOS[draft.prio]||PRIOS.media).n+"\n"+
     (draft.prazo?"Prazo: "+draft.prazo.split("-").reverse().join("/")+(draft.hora?" às "+draft.hora:"")+"\n":"")+
     (isOnb(draft)?"Etapa: ":"Status: ")+st+"\n\nAbra o quadro para ver os detalhes.";
+}
+
+function renderClientFlow(container,task,goToStage){
+  const stages=task.maes??[], stats=onbStats(task), used=new Set();
+  const active=stages.filter(stage=>["today","doing","waiting"].includes(maeStatus(stage)));
+  const next=active.length===0?stats.atual:null;
+  const lanes=clientFlow.map(([role,steps])=>[role,steps.map(([label,pattern])=>{
+    const stage=stages.find(item=>!used.has(item.id)&&pattern.test(norm(maeBase(item.t))));
+    if(stage) used.add(stage.id);
+    return {label,stage};
+  })]);
+  const other=stages.filter(stage=>!used.has(stage.id));
+  if(other.length) lanes.push(["Outras etapas",other.map(stage=>({label:stage.t,stage}))]);
+  const progress=h("strong",null,stats.maesOk+" de "+stats.nMaes+" etapas concluídas");
+  const summary=active.length
+    ? active.map(stage=>stage.t+" ("+ST_LABEL[maeStatus(stage)]+")").join(" · ")
+    : next?"Próxima etapa: "+next.t:stats.complete?"Fluxo concluído":"Nenhuma etapa em andamento";
+  container.replaceChildren(h("div",{class:"client-flow-summary"},progress,h("span",null,summary)),
+    ...lanes.map(([role,steps])=>h("section",{class:"client-flow-lane","aria-label":role},
+      h("h4",null,role),
+      h("ul",null,steps.map(({label,stage})=>{
+        const status=stage?maeStatus(stage):"unlinked";
+        const nextStage=stage&&stage.id===next?.id;
+        const state=nextStage?"Próxima":ST_LABEL[status]??"Sem vínculo";
+        const name=h("span",{class:"client-flow-name"},label);
+        const caption=h("span",{class:"client-flow-status"},state,
+          stage?.itens.length?" · "+stage.itens.filter(item=>item.done).length+"/"+stage.itens.length:null);
+        return h("li",null,stage
+          ? h("button",{class:"client-flow-step "+(nextStage?"next":status),type:"button",
+              onclick:()=>goToStage(stage.id)},name,caption)
+          : h("div",{class:"client-flow-step unlinked"},name,caption));
+      })))));
 }
 
 function renderModal(){
@@ -1359,6 +1433,26 @@ function renderModal(){
   const openMaes=new Set();
   const me=myEmail();
   let soMinhas=false, stFil="";
+  const flowBody=ot?h("div",{class:"client-flow-body"}):null;
+  const flowDetails=ot?h("details",{class:"client-flow",open:clientFlowOpen},
+    h("summary",null,"Fluxo do cliente"),flowBody):null;
+  function jumpToStage(id){
+    openMaes.add(id);
+    soMinhas=false; stFil="";
+    mineTog.querySelector("input").checked=false;
+    renderMaes();
+    const target=maeBox.querySelector('.mae[data-m="'+CSS.escape(id)+'"]>summary');
+    target?.focus({preventScroll:true});
+    target?.scrollIntoView({block:"center"});
+  }
+  function updateFlow(){
+    if(flowDetails?.open) renderClientFlow(flowBody,d,jumpToStage);
+  }
+  flowDetails?.addEventListener("toggle",()=>{
+    if(draft!==d||!flowDetails.isConnected) return;
+    clientFlowOpen=flowDetails.open;
+    updateFlow();
+  });
   const stBar=h("div",{class:"stfil",role:"group","aria-label":"Filtrar etapas por situação"});
   function renderStBar(){
     stBar.replaceChildren();
@@ -1478,6 +1572,7 @@ function renderModal(){
         h("div",{class:"hint"},"Se o nome for de um card-mãe do modelo, as subtarefas dele já vêm junto."));
     }
     const tot=$("#maeTot"); if(tot) tot.textContent=st.maesOk+"/"+st.nMaes+" etapas · "+st.done+"/"+st.total+" subtarefas";
+    updateFlow();
   }
   const histBox=h("div",{class:"hist"});
   function renderHist(){
@@ -1636,6 +1731,7 @@ const button=e.currentTarget;button.disabled=true;
       field("Prioridade",prio,false,"fPrio2"), field("Prazo (data e horário)",prazoBox,false,"fPrazo"),
       h("div",{class:"field full"},h("label",null,"Responsáveis"),resp), notify,
       field("Observações",desc,true,"fDesc"),
+      flowDetails,
       h("div",{class:"section-t"},h("span",null,"Cards-mãe do onboarding"),h("span",{style:"display:flex;gap:12px;align-items:center"},mineTog,h("span",{class:"hint",id:"maeTot"}))), stBar, maeBox,
       h("div",{class:"section-t"},"Anexos (PDF e CSV)",anxBtn), fileIn, anxBox, h("div",{class:"row"},anxMsg),
       h("div",{class:"section-t"},"Histórico"), histBox,
@@ -1667,7 +1763,17 @@ const button=e.currentTarget;button.disabled=true;
       element.disabled=true;
     }
   }
-  if(ot) renderMaes();
+  if(ot){
+    renderMaes();
+    if(focusClientFlow){
+      focusClientFlow=false;
+      requestAnimationFrame(()=>{
+        if(!flowDetails.isConnected) return;
+        flowDetails.querySelector("summary").focus({preventScroll:true});
+        flowDetails.scrollIntoView({block:"start"});
+      });
+    }
+  }
   if(onb) ckIn.placeholder="Novo item na etapa atual";
   if(!team.length) resp.append(h("div",{class:"hint"},"Cadastre a equipe no botão Equipe para marcar responsáveis."));
 }
