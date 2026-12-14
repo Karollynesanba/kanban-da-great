@@ -26,7 +26,7 @@ function createOfflineStore(snapshot) {
     listTeam: async () => copy(data.team),
     config: async () => copy(data.board),
     saveConfig: async board => {
-      data.board = copy(board);
+      data.board = copy({ ...data.board, tabs: board.tabs, cols: board.cols, onbCols: board.onbCols });
       for (const task of data.tasks) {
         const cols = isOnb(task) ? board.onbCols : board.cols;
         if (!cols.some(col => col.id === task.status)) {
@@ -36,6 +36,7 @@ function createOfflineStore(snapshot) {
       }
       save();
     },
+    saveModelo: async model => { data.board.onbModelo = copy(model); save(); },
     addMember: async (name, foto) => {
       const member = { email: uid(), name, active: true, foto: foto ?? null };
       data.team.push(member);

@@ -1,3 +1,5 @@
+import { isDeepStrictEqual } from 'node:util';
+
 const columns = {
   title: 'title', setor: 'setor', cat: 'cat', status: 'status', prio: 'prio', prazo: 'prazo',
   hora: 'hora', resps: 'resps', cliente: 'cliente', link: 'link', aguardando: 'aguardando',
@@ -54,6 +56,39 @@ function onboarding(next, previous) {
     next[key] !== undefined && (!previous || next[key] !== previous[key])).map(key => [key, next[key]]));
 }
 
+function mergeFields(base, next, current, nested) {
+  const result = { ...current };
+  for (const key of new Set([...Object.keys(base), ...Object.keys(next)])) {
+    if (key === nested || isDeepStrictEqual(base[key], next[key])) continue;
+    if (Object.hasOwn(next, key)) result[key] = next[key];
+    else delete result[key];
+  }
+  return result;
+}
+
+function mergeEntries(base, next, current, merge) {
+  const byId = list => new Map(list.map(item => [item.id, item]));
+  const before = byId(base), edited = byId(next), stored = byId(current);
+  const orderChanged = !isDeepStrictEqual([...before.keys()], [...edited.keys()]);
+  const order = orderChanged ? [...edited.keys(), ...stored.keys()] : [...stored.keys(), ...edited.keys()];
+  return [...new Set(order)].flatMap(id => {
+    const original = before.get(id), local = edited.get(id), remote = stored.get(id);
+    if (original && (!local || !remote)) return [];
+    return [local && remote ? merge(original ?? {}, local, remote) : local ?? remote];
+  });
+}
+
+function taskOnboarding(next, previous = {}, current = {}) {
+  const maes = mergeEntries(previous.maes ?? [], next.maes, current.maes ?? [], (base, local, remote) => ({
+    ...mergeFields(base, local, remote, 'itens'),
+    itens: mergeEntries(base.itens ?? [], local.itens, remote.itens, (a, b, c) => mergeFields(a, b, c))
+  }));
+  const added = (next.hist ?? []).filter(event => !(previous.hist ?? []).some(old => old.id === event.id));
+  const hist = [...new Map([...(current.hist ?? []), ...added].map(event => [event.id, event])).values()]
+    .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80);
+  return { ...current, maes, hist };
+}
+
 export function createStore(client, admin) {
   const bucket = client.storage.from('anexos');
   const rpc = async (name, args) => read(await client.rpc(name, args));
@@ -61,6 +96,28 @@ export function createStore(client, admin) {
     const row = read(await client.from('tasks').select(taskFields).eq('id', id).maybeSingle());
     return row ? task(row) : null;
   };
+  async function updateConfig(patch) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const current = read(await client.from('board_config').select('data,updated_at').eq('id', 'board').single());
+      const saved = read(await client.from('board_config').update({ data: { ...current.data, ...patch } })
+        .eq('id', 'board').eq('updated_at', current.updated_at).select('id').maybeSingle());
+      if (saved) return;
+    }
+    throw new Error('O quadro mudou durante a gravação.');
+  }
+  async function updateOnboardingTask(next, previous, patch) {
+    for (let attempt = 0; attempt < 5; attempt++) {
+      const current = read(await client.from('tasks').select('onb,updated_at')
+        .eq('id', next.id).eq('setor', 'onbtask').single());
+      const onb = taskOnboarding(next, previous, current.onb);
+      const items = onb.maes.flatMap(stage => stage.itens);
+      const complete = items.length > 0 && items.every(item => item.done);
+      const saved = read(await admin.from('tasks').update({ ...patch, ...(complete ? { status: 'done' } : {}), onb })
+        .eq('id', next.id).eq('setor', 'onbtask').eq('updated_at', current.updated_at).select('id').maybeSingle());
+      if (saved) return;
+    }
+    throw new Error('O onboarding mudou durante a gravação.');
+  }
   return {
     async listTasksPage(start, limit) {
       const rows = read(await client.from('tasks').select(taskFields).order('id').range(start, start + limit - 1));
@@ -88,9 +145,8 @@ export function createStore(client, admin) {
     async config() {
       return read(await client.from('board_config').select('data').eq('id', 'board').single()).data;
     },
-    async saveConfig(config) {
-      read(await client.from('board_config').update({ data: config }).eq('id', 'board').select('id').single());
-    },
+    saveConfig: ({ tabs, cols, onbCols }) => updateConfig({ tabs, cols, onbCols }),
+    saveModelo: ({ maes }) => updateConfig({ onbModelo: { maes } }),
     async addMember(name, foto) {
       const nome = name.trim().replace(/\s+/g, ' ');
       const photoFields = foto ? { foto } : {};
@@ -110,9 +166,14 @@ export function createStore(client, admin) {
       if (!previous) {
         const payload = { id: next.id, ...fields(next), checklist: next.checklist ?? [] };
         if (next.setor === 'onb') payload.onb = onboarding(next);
+        if (next.setor === 'onbtask') payload.onb = taskOnboarding(next);
         read(await client.from('tasks').insert(payload));
       } else {
         const patch = fields(next, previous);
+        if (next.setor === 'onbtask') {
+          await updateOnboardingTask(next, previous, patch);
+          return getTask(next.id);
+        }
         if (Object.keys(patch).length) {
           read(await client.from('tasks').update(patch).eq('id', next.id).select('id').single());
         }

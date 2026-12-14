@@ -56,6 +56,230 @@ const DEFAULT_CFG={
   tabs:TABS.slice(1).map(([id,name])=>({id,name,cats:SETORES[id].cats.slice()})),
   cols:clone(COLS), onbCols:clone(ONB_COLS)};
 let CFG=clone(DEFAULT_CFG), editingCol=false;
+const isOnbTask=t=>t?.setor==="onbtask";
+const ONBTASK_SETOR="onbtask";
+const defaultStages=[
+  {
+    "t": "CRIAR GRUPO DE ATENDIMENTO",
+    "itens": [
+      "Adicionar Cliente(s) no grupo",
+      "Adicionar Head",
+      "Adicionar Diretor",
+      "Adicionar Atendente"
+    ]
+  },
+  {
+    "t": "CONFIGURAR GRUPO + ADD MEMBROS",
+    "itens": [
+      "Adicionar Design",
+      "Adicionar Roteirista/Editor(a) de vídeo",
+      "Adicionar Gestor",
+      "Adicionar número CEO ( número profissional )",
+      "Adicionar financeiro",
+      "Configurar foto do grupo",
+      "Adicionar Monitor(a) de atendimento",
+      "Editar a descrição do grupo com os integrantes da equipe e a função de cada profissional",
+      "Incluir na descrição do grupo o link da pasta do cliente no Google Drive",
+      "Apresentar o cronograma da jornada inicial"
+    ]
+  },
+  {
+    "t": "AGENDAR REUNIÃO C/CLIENTE ONBOARDING",
+    "itens": [
+      "Enviar link para agendar a reunião de onboarding",
+      "Confirmar a participação do cliente na reunião",
+      "Colocar na Agenda"
+    ]
+  },
+  {
+    "t": "APRESENTAR REUNIÃO DE ONBOARDING",
+    "itens": [
+      "Preencher o briefing junto com o cliente durante a reunião",
+      "Reforçar que os resultados são uma construção, com estratégia, testes e otimimizações",
+      "Apresentar a equipe e a responsabilidade de cada profissional",
+      "Explicar o atendimento comercial e a curva de adaptação, quando contratado",
+      "Apresentar os formatos de criativos e reforçar que a estratégia define o criativo",
+      "Alinhar a comunicação pelo grupo de WhatsApp (segunda a sexta, das 9h às 18h)",
+      "Explicar os momentos de alinhamento e o relatório semanal em PDF",
+      "Apresentar o cronograma",
+      "Entender a meta de faturamento do cliente Entender o investimento mensal disponível para tráfego",
+      "Verificar os acessos à conta de anúncios",
+      "Verificar os acessos ao portfólio empresarial",
+      "Verificar a conexão da página do Facebook",
+      "Verificar a conexão do Instagram",
+      "Verificar o número de WhatsApp utilizado",
+      "Verificar a forma de pagamento dos anúncios"
+    ]
+  },
+  {
+    "t": "ENVIAR FORMULÁRIO DE ATENDIMENTO",
+    "itens": [
+      "Enviar formulário de atendimento",
+      "Verificar se foi preenchido"
+    ]
+  },
+  {
+    "t": "ESTRUTURAR PERFIL",
+    "itens": [
+      "Identificar o procedimento prioritário da estratégia",
+      "Analisar a estrutura atual do perfil",
+      "Identificar oportunidades de melhoria no posicionamento",
+      "Estruturar a biografia do Instagram",
+      "Verificar a adequação da foto de perfil",
+      "Verificar e estruturar os destaques",
+      "Verificar os links e canais de contato",
+      "Orientar sobre conteúdos e publicações fixadas",
+      "Revisar o perfil de acordo com o procedimento prioritário"
+    ]
+  },
+  {
+    "t": "PLANEJAR CAMPANHA",
+    "itens": [
+      "Analisar o posicionamento digital do cliente",
+      "Analisar o perfil do Instagram",
+      "Analisar os vídeos do Instagram da doutora e escolher quais serão utilizados nos criativos, quando houver",
+      "Analisar o mercado e os concorrentes",
+      "Estudar o público-alvo",
+      "Analisar campanhas anteriores, quando disponíveis",
+      "Identificar criativos com histórico positivo de desempenho",
+      "Definir os procedimentos que serão anunciados inicialmente",
+      "Definir a abordagem de comunicação",
+      "Definir as ofertas que serão trabalhadas",
+      "Definir a estrutura inicial das campanhas",
+      "Definir a distribuição do orçamento",
+      "Selecionar os criativos iniciais",
+      "Elaborar o planejamento estratégico",
+      "Revisar e validar o planejamento estratégico"
+    ]
+  },
+  {
+    "t": "PRODUZIR ROTEIROS P/VÍDEO",
+    "itens": [
+      "Verificar quais procedimentos serão utilizados",
+      "Verificar persona do cliente",
+      "Elaborar roteiros personalizados",
+      "Acompanhar a gravação dos materiais solicitados",
+      "Gravação concluída"
+    ]
+  },
+  {
+    "t": "PRODUZIR CONTEÚDOS",
+    "itens": [
+      "Verificar os materiais disponíveis do cliente",
+      "Selecionar imagens da doutora com potencial de desempenho (ex.: mídias de resultados chamativos para a produção dos criativos)",
+      "Identificar a necessidade de novos materiais (ex.:quando as imagens de resultados disponíveis não são atraentes para os criativos)",
+      "Realizar produção dos materiais",
+      "Revisar os criativos",
+      "Validar materiais com o HEAD",
+      "Validar os materiais com o cliente",
+      "Colocar criativo estático na pasta do Goole Drive"
+    ]
+  },
+  {
+    "t": "APRESENTAR CAMPANHA ( REUNIÃO DE PLANEJAMENTO )",
+    "itens": [
+      "Agendar a reunião de planejamento",
+      "Apresentar a estratégia desenvolvida",
+      "Apresentar os procedimentos selecionados",
+      "Explicar a abordagem dos anúncios",
+      "Apresentar os criativos selecionados",
+      "Confirmar a região de veiculação",
+      "Confirmar o investimento",
+      "Explicar como funcionará a captação dos leads",
+      "Alinhar as expectativas de desempenho",
+      "Esclarecer as dúvidas do cliente",
+      "Confirmar a previsão de ativação"
+    ]
+  },
+  {
+    "t": "MONTAR CAMPANHA",
+    "itens": [
+      "Confirmar a disponibilidade de investimento",
+      "Revisar a estrutura da campanha",
+      "Conferir a localização dos anúncios",
+      "Conferir o orçamento",
+      "Conferir o número de WhatsApp",
+      "Conferir os criativos",
+      "Conferir as copys",
+      "Conferir o destino dos anúncios"
+    ]
+  },
+  {
+    "t": "ENVIAR SCRIPT DE ATENDIMENTO",
+    "itens": [
+      "Verificar qual o procedimento será utilizado",
+      "Verificar qual abordagem será utilizada"
+    ]
+  },
+  {
+    "t": "FAZER CONEXÃO COM ATENDIMENTO",
+    "itens": [
+      "Mandar QR Code de atendimento",
+      "Conectar no CRM com o cliente"
+    ]
+  },
+  {
+    "t": "SUBIR CAMPANHA",
+    "itens": [
+      "Confirmar assinatura do contrato",
+      "Verificar a aprovação dos anúncios",
+      "Confirmar que as campanhas estão veiculando",
+      "Publicar as campanhas",
+      "Confirmar que as campanhas foram efetivamente publicadas",
+      "Informar ao cliente que as campanhas estão ativas",
+      "Informar quais criativos estão sendo utilizados",
+      "Atualizar o status do cliente na planilha"
+    ]
+  }
+];
+const MAE_RE=/\|\s*M[ÃA]E\b/i;
+const MAE_ORDER=["CRIAR GRUPO DE ATENDIMENTO","CONFIGURAR GRUPO","AGENDAR REUNI","APRESENTAR REUNI","ENVIAR FORMUL","ESTRUTURAR PERFIL","PLANEJAR CAMPANHA","PRODUZIR ROTEIROS","PRODUZIR CONTE","APRESENTAR CAMPANHA","MONTAR CAMPANHA","ENVIAR SCRIPT","FAZER CONEX","SUBIR CAMPANHA"];
+function maeBase(title){ return (title||"").split("|")[0].replace(/\s+/g," ").trim(); }
+function descLines(desc){
+  const out=[];
+  (desc||"").split(/\r?\n/).map(l=>l.trim()).filter(Boolean).forEach(l=>{
+    if(out.length&&/^[a-zà-ú(]/.test(l)) out[out.length-1]+=" "+l; else out.push(l);
+  });
+  return out;
+}
+function maeTemplates(){
+  const seen=new Map();
+  tasks.filter(t=>!isOnbTask(t)&&MAE_RE.test(t.title||"")).sort((a,b)=>(a.createdAt||"").localeCompare(b.createdAt||"")).forEach(t=>{
+    const base=maeBase(t.title); const key=base.toUpperCase();
+    const lines=descLines(t.desc); if(!lines.length) return;
+    if(!seen.has(key)) seen.set(key,{t:base,itens:lines,resps:respsOf(t).slice(),n:1});
+    else { const s=seen.get(key); s.n++; s.resps=[]; }
+  });
+  const rank=k=>{ const i=MAE_ORDER.findIndex(p=>k.startsWith(p)); return i<0?999:i; };
+  return [...seen.entries()].sort((a,b)=>rank(a[0])-rank(b[0])).map(([,v])=>v);
+}
+let MODELO=null;
+function maeSource(){
+  if(MODELO&&Array.isArray(MODELO.maes)&&MODELO.maes.length) return MODELO.maes.map(m=>({t:m.t,itens:(m.itens||[]).slice(),resps:m.resp?[m.resp]:[]}));
+  return defaultStages.map(m=>({ ...m, resps:[] }));
+}
+function buildMaes(){
+  return maeSource().map(m=>({id:uid(),t:m.t,resp:m.resps.length===1?m.resps[0]:null,
+    itens:m.itens.map(x=>({id:uid(),t:x,done:false,resp:null}))}));
+}
+function maeStatus(m){
+  const n=m.itens.length, dn=m.itens.filter(i=>i.done).length, td=todayStr();
+  if(n&&dn===n) return "done";
+  if(m.fase==="hoje"||(m.hoje&&!m.fase)||m.prazo===td) return "today";
+  if(m.fase==="aguardando") return "waiting";
+  if(m.fase==="andamento"||dn>0) return "doing";
+  return "todo";
+}
+const ST_LABEL={today:"Hoje",doing:"Em andamento",waiting:"Aguardando terceiros",done:"Concluída",todo:"A fazer"};
+function onbStats(t){
+  const maes=t.maes||[]; let total=0,done=0,maesOk=0;
+  maes.forEach(m=>{ const n=m.itens.length, d=m.itens.filter(i=>i.done).length; total+=n; done+=d; if(n&&d===n) maesOk++; });
+  const atual=maes.find(m=>m.itens.some(i=>!i.done));
+  const td=todayStr();
+  const lateMaes=maes.filter(m=>m.prazo&&m.prazo<td&&m.itens.some(i=>!i.done));
+  return {total,done,maesOk,nMaes:maes.length,atual,lateMaes,complete:total>0&&done===total};
+}
+
 function normCols(arr,fin,finName){
   let a=(Array.isArray(arr)?arr:[]).filter(c=>c&&c.id).map(c=>({id:String(c.id),name:String(c.name||"Sem nome")}));
   let f=a.find(c=>c.id===fin); a=a.filter(c=>c.id!==fin);
@@ -66,6 +290,7 @@ function applyCfg(c){
   const n=c&&Array.isArray(c.tabs)?c:DEFAULT_CFG;
   CFG={tabs:n.tabs.filter(t=>t&&t.id).map(t=>({id:String(t.id),name:String(t.name||"Aba"),cats:(Array.isArray(t.cats)?t.cats:[]).map(String).filter(Boolean)})),
     cols:normCols(n.cols,"done","Concluído"), onbCols:normCols(n.onbCols,"entregue","Entregue ao operacional")};
+  MODELO=n.onbModelo??null;
   COLS=CFG.cols; ONB_COLS=CFG.onbCols;
   SETORES=Object.fromEntries(CFG.tabs.map(t=>[t.id,{name:t.name,cats:t.cats.length?t.cats:["Outros"]}]));
   TABS=[["all","Todos"],...CFG.tabs.map(t=>[t.id,t.name])];
@@ -120,8 +345,15 @@ let taskEpoch=0;
 let MODE="loading"; // loading | ok | offline
 let tasks=[]; let team=[];
 let view="all";
-const F={q:"",resp:"",prio:"",mine:false,late:false,today:false,time:"",pac:""};
 const ME_NAME="Visitante";
+const F={q:"",resp:"",prio:"",mine:false,late:false,today:false,time:"",pac:"",onbOnly:false,cli:"",stale:""};
+const F_KEY="great-op-v2-filtros";
+try{ const sv=JSON.parse(localStorage.getItem(F_KEY)||"null"); if(sv&&typeof sv==="object") Object.keys(F).forEach(k=>{ if(k in sv&&typeof sv[k]===typeof F[k]) F[k]=sv[k]; }); }catch(e){}
+function saveF(){ try{ localStorage.setItem(F_KEY,JSON.stringify(F)); }catch(e){} }
+function clienteOf(t){ return (t.cliente||(isOnb(t)?t.title:"")||"").replace(/\s+/g," ").trim(); }
+function cliKey(x){ return norm(x).replace(/[^A-Z0-9]/g,""); }
+function staleDays(t){ const d=new Date(t.updatedAt||t.createdAt||Date.now()); return Math.floor((Date.now()-d.getTime())/864e5); }
+function activeFilters(){ return ["q","resp","prio","cli","stale","time","pac"].filter(k=>F[k]).length+["mine","late","today","onbOnly"].filter(k=>F[k]).length; }
 let draft=null, draftIsNew=false, saveTimer=null, draftBase=null;
 const pendingFiles=new Map();
 let showOlder=false;
@@ -144,11 +376,13 @@ function ls(k,v){try{ if(v===undefined) return localStorage.getItem(k); localSto
 function todayStr(){ return new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date()); }
 function fmtDate(s){ if(!s) return ""; const [y,m,d]=s.split("-"); return d+"/"+m+(y!==String(new Date().getFullYear())?"/"+y.slice(2):""); }
 function nowHM(){ const d=new Date(); return new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(d); }
-function dueState(t){ if(isOnb(t)) return isStale(t)?"late":""; if(!t.prazo||t.status==="done") return ""; const td=todayStr(); if(t.prazo<td) return "late"; if(t.prazo===td) return (t.hora&&t.hora<nowHM())?"late":"today"; return ""; }
+function dueState(t){ if(isOnb(t)) return isStale(t)?"late":"";
+  if(isOnbTask(t)&&t.status!=="done"){ const s=onbStats(t); if(s.lateMaes.length) return "late"; if((t.maes||[]).some(m=>m.prazo===todayStr()&&m.itens.some(i=>!i.done))) return "today"; } if(!t.prazo||t.status==="done") return ""; const td=todayStr(); if(t.prazo<td) return "late"; if(t.prazo===td) return (t.hora&&t.hora<nowHM())?"late":"today"; return ""; }
 function initials(n){ const p=(n||"").trim().split(/\s+/); return ((p[0]||"?")[0]+(p.length>1?p[p.length-1][0]:"")).toUpperCase(); }
 function respsOf(t){ return Array.isArray(t.resps)?t.resps:(t.resp?[t.resp]:[]); }
 function peopleOf(t){
-  return [...new Set([...respsOf(t), ...(t.checklist||[]).map(item=>item.resp).filter(Boolean)])];
+  const extra=isOnbTask(t)?(t.maes||[]).flatMap(m=>[m.resp,...m.itens.map(i=>i.resp)]):[];
+  return [...new Set([...respsOf(t),...(t.checklist||[]).map(i=>i.resp),...extra].filter(Boolean))];
 }
 function member(email){ return allTeam.find(m=>m.email===email); }
 function nameOf(email){ const m=member(email); return m?m.name:(email||""); }
@@ -163,6 +397,13 @@ function myName(){ const e=myEmail(); return (member(e)&&member(e).name)||ME_NAM
 function uid(){ return crypto.randomUUID(); }
 
 function setStatus(txt,warn){ const s=$("#status"); s.textContent=txt; s.classList.toggle("warn",!!warn); }
+let toastTimer=null;
+function showUndo(msg,undo){
+  document.querySelector(".toast")?.remove(); clearTimeout(toastTimer);
+  const el=h("div",{class:"toast",role:"status"},h("span",null,msg),h("button",{class:"btn small",type:"button",onclick:()=>{ el.remove(); undo(); }},"Desfazer"));
+  document.body.append(el); toastTimer=setTimeout(()=>el.remove(),7000);
+}
+
 function banner(txt){ const b=$("#banner"); if(!txt){b.hidden=true;return;} b.textContent=txt; b.hidden=false; }
 
 /* ---------- filtros ---------- */
@@ -170,13 +411,16 @@ function inView(t,sector=view){ return !hiddenFuture(t)&&(sector==="all"||t.seto
 function hiddenFuture(t){ return !!(t.visivelEm&&t.visivelEm>todayStr()); }
 function passes(t){
   if(!inView(t)) return false;
+  if(F.cli&&cliKey(clienteOf(t))!==F.cli) return false;
+  if(F.stale&&(FINAL_IDS.includes(t.status)||staleDays(t)<Number(F.stale))) return false;
   if(F.q){ const q=F.q.toLowerCase(); if(!((t.title||"")+" "+(t.cliente||"")+" "+(t.desc||"")).toLowerCase().includes(q)) return false; }
-  if(F.resp==="__none"){ if(peopleOf(t).length) return false; } else if(F.resp && !peopleOf(t).includes(F.resp)) return false;
-  if(F.prio && t.prio!==F.prio) return false;
+  if(F.resp==="__none"){ if(peopleOf(t).length) return false; } else if(F.resp&&!peopleOf(t).includes(F.resp)) return false;
+  if(F.prio&&t.prio!==F.prio) return false;
+  if(F.onbOnly&&view==="all"&&!isOnbTask(t)) return false;
   if(view==="onb"){ if(F.time&&t.time!==F.time) return false; if(F.pac&&t.pacote!==F.pac) return false; }
-  if(F.mine && !peopleOf(t).includes(myEmail())) return false;
-  if(F.late && dueState(t)!=="late") return false;
-  if(F.today && dueState(t)!=="today") return false;
+  if(F.mine&&!peopleOf(t).includes(myEmail())) return false;
+  if(F.late&&dueState(t)!=="late") return false;
+  if(F.today&&dueState(t)!=="today") return false;
   return true;
 }
 function sortTasks(a,b){
@@ -198,7 +442,7 @@ function clearCardDropMarks(){
     node=>node.classList.remove("drop-before","drop-after","over"));
 }
 function cardDropTarget(body,y){
-  const cards=[...body.querySelectorAll(".card:not(.dragging)")];
+  const cards=[...body.querySelectorAll(".card:not(.dragging):not(.etapa)")];
   const next=cards.find(card=>{
     const box=card.getBoundingClientRect();
     return y<box.top+box.height/2;
@@ -234,9 +478,16 @@ function renderTabs(){
   if(canWrite&&MODE==="ok") tabs.append(h("button",{class:"tab tab-add",type:"button",title:"Adicionar ou editar abas",onclick:openBoardCfg},"+ Aba"));
 }
 function renderFilters(){
+  const fc=$("#fCli"), seen=new Map();
+  tasks.forEach(t=>{ const c=clienteOf(t); if(c&&!/^CLIENTE\s*\d+$/i.test(c)){ const k=cliKey(c); if(k&&!seen.has(k)) seen.set(k,c); } });
+  fc.replaceChildren(h("option",{value:""},"Todos os clientes"),...[...seen.entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")).map(([k,c])=>h("option",{value:k},c)));
+  if(MODE==="ok"&&F.cli&&!seen.has(F.cli)) F.cli=""; fc.value=F.cli;
+  $("#fStale").value=F.stale; $("#fPrio").value=F.prio; if($("#q").value!==F.q) $("#q").value=F.q;
+  const n=activeFilters(), cl=$("#fClear"); cl.hidden=!n; cl.textContent="Limpar ("+n+(n===1?" filtro)":" filtros)");
+  if(MODE==="ok") saveF();
   const sel=$("#fResp"), cur=F.resp; sel.replaceChildren(h("option",{value:""},"Todos os responsáveis"),h("option",{value:"__none"},"Sem responsável"));
   team.forEach(m=>sel.append(h("option",{value:m.email},m.name)));
-  sel.value=cur; if(sel.value!==cur){F.resp="";sel.value="";}
+  sel.value=cur; if(MODE==="ok"&&sel.value!==cur){F.resp="";sel.value="";}
   const me=$("#meSel"), mcur=myEmail(); me.replaceChildren(h("option",{value:""},"Selecione seu nome"));
   team.forEach(m=>me.append(h("option",{value:m.email},m.name)));
   me.value=mcur; if(me.value!==mcur) me.value="";
@@ -247,6 +498,8 @@ function renderFilters(){
   $("#fMine").setAttribute("aria-pressed",String(F.mine));
   $("#fLate").setAttribute("aria-pressed",String(F.late));
   $("#fToday").setAttribute("aria-pressed",String(F.today));
+  $("#fOnbOnly").setAttribute("aria-pressed",String(F.onbOnly)); $("#fOnbOnly").hidden=view!=="all";
+  $("#nOnb").textContent=tasks.filter(t=>isOnbTask(t)&&t.status!=="done").length;
   const on=view==="onb"; document.querySelectorAll(".onbOnly").forEach(e=>e.hidden=!on); $("#fToday").hidden=on;
   $("#newBtn").textContent=on?"+ Novo cliente":"+ Nova tarefa";
   $("#lateLabel").textContent=on?"Paradas +"+STALE_DAYS+" dias":"Atrasadas";
@@ -323,8 +576,35 @@ function onbCardEl(t){
     cardPeople(t));
   return wireCard(el,t);
 }
+function onbTaskCardEl(t){
+  const s=onbStats(t), pct=s.total?Math.round(s.done/s.total*100):0, ds=dueState(t);
+  const p=PRIOS[t.prio]||PRIOS.media;
+  const nome=t.cliente||t.title||"(sem nome)";
+  const fin=t.status==="done";
+  const quem=s.atual&&(s.atual.resp?[s.atual.resp]:[...new Set(s.atual.itens.filter(i=>!i.done).map(i=>i.resp).filter(Boolean))]);
+  const el=h("article",{class:"card onbtask"+(fin?" done":"")+(ds==="late"?" late":""),"data-id":t.id,draggable:canWrite?"true":"false"},
+    h("div",{class:"meta"},h("span",{class:"kind"},"ONBOARDING"),
+      (t.prio==="urgente"||t.prio==="alta")&&h("span",{class:"tag",style:"color:"+p.c},p.n),
+      s.lateMaes.length>0&&h("span",{class:"tag stale"},s.lateMaes.length===1?"Etapa atrasada":s.lateMaes.length+" etapas atrasadas")),
+    h("div",{class:"title"},nome),
+    t.cliente&&t.title&&t.title!==t.cliente&&h("div",{class:"client"},t.title),
+    h("div",{class:"bigbar",title:pct+"% concluído"},h("i",{style:"width:"+pct+"%"})),
+    h("div",{class:"cur"},s.atual?["Etapa atual: ",h("b",null,s.atual.t),s.atual.prazo?" · até "+fmtDate(s.atual.prazo):""]:"Todas as etapas concluídas"),
+    quem&&quem.length?h("div",{class:"who-now"},"Com: ",quem.flatMap(id=>[avatar(id),h("span",null,nameOf(id))])):null,
+    h("div",{class:"foot"},h("div",{class:"l"},
+      (()=>{ const c={today:0,doing:0,waiting:0}; (t.maes||[]).forEach(m=>{ const x=maeStatus(m); if(c[x]!==undefined) c[x]++; }); return [c.today?h("span",{class:"mst today"},"Hoje "+c.today):null,c.doing?h("span",{class:"mst doing"},"Andamento "+c.doing):null,c.waiting?h("span",{class:"mst waiting"},"Aguardando "+c.waiting):null]; })(),
+      h("span",null,s.maesOk+"/"+s.nMaes+" etapas"),
+      h("span",null,s.done+"/"+s.total+" subtarefas"),
+      t.prazo&&h("span",{class:"due"},"Prazo final "+fmtDate(t.prazo)),
+      (t.comments||[]).length>0&&h("span",null,t.comments.length+" coment."),
+      (t.anexos||[]).length>0&&h("span",{title:"Anexos"},"📎 "+t.anexos.length))),cardPeople(t));
+  return wireCard(el,t);
+}
+
 function cardEl(t){
+  if(t.virtual) return etapaCardEl(t);
   if(isOnb(t)) return onbCardEl(t);
+  if(isOnbTask(t)) return onbTaskCardEl(t);
   const ds=dueState(t), ck=t.checklist||[], done=ck.filter(c=>c.done).length;
   const p=PRIOS[t.prio]||PRIOS.media;
   const el=h("article",{class:"card"+(t.status==="done"?" done":"")+(ds==="late"?" late":""),"data-id":t.id,draggable:canWrite?"true":"false",style:"--prio:"+p.c},
@@ -358,14 +638,27 @@ function renderBoard(){
   $("#newBtn").disabled=!canWrite || MODE!=="ok";
   $("#teamBtn").hidden=!canWrite || MODE!=="ok";
   $("#cfgBtn").hidden=!canWrite || MODE!=="ok";
+  $("#modelBtn").hidden=!canWrite || MODE!=="ok";
+  $("#onbStrip").hidden=true;
   if(MODE!=="ok"){
     board.style.removeProperty("--ncol");
     board.append(connectionPanel());
     return;
   }
   const list=tasks.filter(passes);
+  renderOnbStrip(list);
   emptySector.hidden=view==="all"||list.length>0||!tasks.some(t=>inView(t,"all")&&!inView(t));
-  renderColumns(board,view==="all"?list.filter(t=>!isOnb(t)):list,view);
+  const vcards=view==="all"?etapaCards().filter(v=>{
+    if(F.q){ const q=F.q.toLowerCase(); if(!(v.title+" "+v.cliente).toLowerCase().includes(q)) return false; }
+    if(F.resp==="__none"){ if(v.resps.length) return false; } else if(F.resp&&!v.resps.includes(F.resp)) return false;
+    if(F.prio&&v.prio!==F.prio) return false;
+    if(F.cli&&cliKey(v.cliente)!==F.cli) return false;
+    if(F.stale){ const p=tasks.find(x=>x.id===v.parentId); if(v.etapaSt==="done"||!p||staleDays(p)<Number(F.stale)) return false; }
+    if(F.mine&&!v.resps.includes(myEmail())) return false;
+    if(F.late&&dueState(v)!=="late") return false;
+    if(F.today&&dueState(v)!=="today") return false;
+    return true; }):[];
+  renderColumns(board,view==="all"?list.filter(t=>!isOnb(t)).concat(vcards):list,view);
   const onboarding=view==="all"?list.filter(isOnb):[];
   if(onboarding.length){
     renderColumns($("#overview-onboarding-board"),onboarding,"onb");
@@ -374,6 +667,76 @@ function renderBoard(){
     $("#overview-onboarding-board").replaceChildren();
   }
 }
+function norm(x){ return (x||"").normalize("NFD").replace(/[\u0300-\u036f]/g,"").toUpperCase().trim(); }
+function etapaCols(){
+  const by=n=>COLS.find(c=>norm(c.name)===n);
+  const hoje=by("HOJE")||COLS.find(c=>c.id==="today")||COLS[1]||COLS[0];
+  const and=by("EM ANDAMENTO")||COLS.find(c=>c.id==="doing"&&c!==hoje)||COLS[2]||COLS[0];
+  const done=COLS.find(c=>c.id==="done")||COLS[COLS.length-1];
+  const wait=COLS.find(c=>norm(c.name).startsWith("AGUARDANDO"))||COLS.find(c=>c.id==="waiting"&&c!==and)||and;
+  return {today:hoje.id,doing:and.id,waiting:wait.id,done:done.id};
+}
+function etapaCards(){
+  const map=etapaCols(), out=[];
+  tasks.filter(t=>isOnbTask(t)&&!hiddenFuture(t)).forEach(t=>(t.maes||[]).forEach((m,mi)=>{
+    const st=maeStatus(m); if(st==="todo") return;
+    const n=m.itens.length, dn=m.itens.filter(i=>i.done).length;
+    const resps=[...new Set([m.resp,...m.itens.filter(i=>!i.done||st==="done").map(i=>i.resp)].filter(Boolean))];
+    out.push({virtual:true,id:"v:"+t.id+":"+m.id,parentId:t.id,maeId:m.id,etapaSt:st,ordem:null,
+      title:(mi+1)+". "+m.t,cliente:t.cliente||t.title,desc:"",setor:ONBTASK_SETOR,prio:t.prio,status:map[st],
+      prazo:st==="done"?"":(m.prazo||""),resps:resps.length?resps:respsOf(t),checklist:[],n,dn,
+      doneAt:st==="done"?(m.doneAt||t.updatedAt||t.createdAt||""):undefined});
+  }));
+  return out;
+}
+function etapaCardEl(v){
+  const ds=dueState(v), pct=v.n?Math.round(v.dn/v.n*100):0;
+  const el=h("article",{class:"card etapa"+(v.etapaSt==="done"?" done":"")+(ds==="late"?" late":""),"data-id":v.id,draggable:canWrite?"true":"false"},
+    h("div",{class:"meta"},h("span",{class:"kind"},"ETAPA DE ONBOARDING"),h("span",{class:"mst "+v.etapaSt},ST_LABEL[v.etapaSt])),
+    h("div",{class:"client"},v.cliente),
+    h("div",{class:"title"},v.title),
+    h("div",{class:"foot"},h("div",{class:"l"},
+      h("span",{style:"display:flex;align-items:center;gap:5px"},h("span",{class:"progress"},h("i",{style:"width:"+pct+"%"})),v.dn+"/"+v.n),
+      v.prazo&&h("span",{class:"due "+ds},(ds==="late"?"Atrasada · ":ds==="today"?"Hoje · ":"Até ")+fmtDate(v.prazo)))),
+    cardPeople(v));
+  el.append(h("button",{class:"card-open",type:"button","aria-label":"Abrir etapa "+v.title,onclick:()=>openTask(v.parentId,v.maeId)}));
+  if(canWrite){
+    el.addEventListener("dragstart",e=>{ e.dataTransfer.setData("text/plain",v.id); e.dataTransfer.effectAllowed="move"; el.classList.add("dragging"); });
+    el.addEventListener("dragend",()=>{ el.classList.remove("dragging"); clearCardDropMarks(); });
+  }
+  return el;
+}
+function moveEtapa(vid,colId){
+  const [,pid,mid]=vid.split(":"); const t=tasks.find(x=>x.id===pid); if(!t) return;
+  const prior=clone(t), n=clone(t), m=(n.maes||[]).find(x=>x.id===mid); if(!m) return;
+  const map=etapaCols(), now=new Date().toISOString(), who=myName();
+  const log=txt=>{ n.hist=n.hist||[]; n.hist.unshift({id:uid(),at:now,by:who,txt}); n.hist.length=Math.min(n.hist.length,80); };
+  if(![map.today,map.doing,map.waiting,map.done,COLS[0].id].includes(colId)) return;
+  if(colId===map.done){ m.itens.forEach(i=>{ if(!i.done){ i.done=true; i.by=who; i.at=now; } }); m.doneAt=now; m.fase=null; log("concluiu a etapa “"+m.t+"” pelo quadro"); }
+  else {
+    const was=maeStatus(m)==="done";
+    if(was){ m.itens.forEach(i=>{ i.done=false; delete i.by; delete i.at; }); delete m.doneAt; }
+    m.hoje=null;
+    if(colId===map.today){ m.fase="hoje"; log("moveu a etapa “"+m.t+"” para Hoje"); }
+    else if(colId===map.waiting&&map.waiting!==map.doing){ m.fase="aguardando"; log("moveu a etapa “"+m.t+"” para Aguardando terceiros"); }
+    else if(colId===map.doing){ m.fase="andamento"; log("moveu a etapa “"+m.t+"” para Em andamento"); }
+    else { m.fase=null; log("tirou a etapa “"+m.t+"” de Hoje/Em andamento"); }
+  }
+  autoStatus(n); n.updatedAt=now;
+  void persist(n,prior).then(ok=>{ if(ok) showUndo("Etapa “"+m.t+"” atualizada.",()=>{ const cur=tasks.find(x=>x.id===pid); if(cur) void persist(prior,n); }); });
+}
+function renderOnbStrip(list){
+  const el=$("#onbStrip"); el.replaceChildren();
+  if(!(F.onbOnly&&view==="all")){ el.hidden=true; return; }
+  const open=list.filter(t=>isOnbTask(t)&&t.status!=="done");
+  const counts=new Map();
+  open.forEach(t=>{ const a=onbStats(t).atual; const k=a?a.t:"Todas concluídas"; counts.set(k,(counts.get(k)||0)+1); });
+  el.hidden=false;
+  el.append(h("span",{class:"hint"},open.length+(open.length===1?" cliente em onboarding · etapa atual:":" clientes em onboarding · etapa atual:")));
+  if(!open.length) el.append(h("span",{class:"hint"},"nenhum"));
+  [...counts.entries()].forEach(([k,n])=>el.append(h("span",{class:"st"},k+" ",h("b",null,n))));
+}
+
 function renderColumns(board,list,sector){
   const cols=colsFor(sector), onb=sector==="onb";
   board.replaceChildren();
@@ -404,7 +767,9 @@ function renderColumns(board,list,sector){
     col.addEventListener("dragleave",e=>{ if(!col.contains(e.relatedTarget)) clearCardDropMarks(); });
     col.addEventListener("drop",e=>{
       e.preventDefault(); clearCardDropMarks();
-      const task=tasks.find(t=>t.id===e.dataTransfer.getData("text/plain"));
+      const dragged=e.dataTransfer.getData("text/plain");
+      if(!onb&&canWrite&&dragged.startsWith("v:")){ moveEtapa(dragged,c.id); return; }
+      const task=tasks.find(t=>t.id===dragged);
       if(!canWrite||!task||isOnb(task)!==onb) return;
       if(!organizationReady){
         if(task.status!==c.id) moveTask(task.id,c.id,false);
@@ -522,8 +887,20 @@ function newTask(status,sector=view){
   draft={id:uid(),title:"",desc:"",setor:s,cat:SETORES[s].cats[0],status:COLS.some(c=>c.id===status)&&status!=="done"?status:COLS[0].id,prio:"media",prazo:"",hora:"",resps:[],resp:"",cliente:"",link:"",aguardando:"",checklist:[],comments:[],anexos:[],createdAt:new Date().toISOString(),createdBy:myName()};
   draftIsNew=true; renderModal(); openScrim(); setTimeout(()=>{const i=$("#fTitle"); i&&i.focus();},30);
 }
-function openTask(id){
+let FOCUS_MAE=null;
+function setDraftKind(kind){
+  if(!draftIsNew||!draft) return;
+  if(kind==="onboarding"&&!isOnbTask(draft)) draft={...draft,setor:ONBTASK_SETOR,cat:"Onboarding",maes:buildMaes(),hist:[],repetirDias:[]};
+  else if(kind==="normal"&&isOnbTask(draft)){
+    const setor=firstStd(), {maes,hist,...normal}=draft;
+    draft={...normal,setor,cat:SETORES[setor].cats[0]};
+  }
+  renderModal(); $("#fTitle")?.focus();
+}
+
+function openTask(id,focusMae){
   const t=tasks.find(x=>x.id===id); if(!t) return;
+  FOCUS_MAE=focusMae??null;
   draft=JSON.parse(JSON.stringify(t)); draft.resps=respsOf(draft).slice(); draft.hora=draft.hora||""; draft.checklist=draft.checklist||[]; draft.anexos=Array.isArray(draft.anexos)?draft.anexos:[]; draft.comments=draft.comments||[];
   draftBase=clone(draft); draftIsNew=false; renderModal(); openScrim();
 }
@@ -534,6 +911,10 @@ function makeCopy(source,suffix){
   for(const key of ["doneAt","updatedAt","proxGerada","visivelEm","ordem","repetirDias","serieId","instancia","autoHoje"]) delete c[key];
   c.checklist=(c.checklist||[]).map(x=>Object.assign({t:x.t,done:false},x.etapa?{etapa:x.etapa}:{}));
   if(isOnb(c)){ c.status=ONB_COLS[0].id; c.etapaDesde=new Date().toISOString(); }
+  if(isOnbTask(c)){
+    c.maes=(c.maes||[]).map(m=>({id:uid(),t:m.t,resp:m.resp,itens:m.itens.map(i=>({id:uid(),t:i.t,resp:i.resp,done:false}))}));
+    c.hist=[];
+  }
   c.comments=[]; c.createdAt=new Date().toISOString(); c.createdBy=myName();
   return c;
 }
@@ -648,7 +1029,19 @@ function persistDraft(){
     if(label&&draft?.id===next.id) label.textContent=ok?"Salvo":"Falha ao salvar";
   });
 }
+function autoStatus(d){
+  if(!isOnbTask(d)) return;
+  (d.maes||[]).forEach(m=>{ const full=m.itens.length&&m.itens.every(i=>i.done);
+    if(full){ if(!m.doneAt) m.doneAt=new Date().toISOString(); m.fase=null; m.hoje=null; } else if(m.doneAt) delete m.doneAt; });
+  const s=onbStats(d);
+  if(s.complete&&d.status!=="done"){ d.status="done"; d.doneAt=new Date().toISOString(); banner("Onboarding de "+(d.cliente||d.title)+" concluído e movido para "+(COLS.find(c=>c.id==="done")||{name:"Concluído"}).name+"."); }
+  else if(!s.complete&&d.status==="done"){ d.status=COLS[0].id; delete d.doneAt; }
+
+}
+
 function touch(){
+  if(draft) autoStatus(draft);
+  if(draft&&isOnbTask(draft)&&$("#fStatus")) $("#fStatus").value=draft.status;
   if(draftIsNew||!canWrite) return;
   const label=$("#savedLbl"); if(label) label.textContent="Salvando…";
   clearTimeout(saveTimer);
@@ -661,7 +1054,7 @@ function openScrim(){ $("#scrim").classList.add("open"); }
 function closeScrim(){
   flush();
   if(draftIsNew&&draft) pendingFiles.delete(draft.id);
-  $("#scrim").classList.remove("open"); draft=null; draftBase=null; render();
+  $("#scrim").classList.remove("open"); $("#modal").classList.remove("wide"); draft=null; draftBase=null; render();
 }
 
 function field(label,ctrl,full,id){ return h("div",{class:"field"+(full?" full":"")},h("label",{for:id},label),ctrl); }
@@ -672,7 +1065,7 @@ function notifyText(){
   const st=(colsFor(isOnb(draft)?"onb":"all").find(c=>c.id===draft.status)||{}).name;
   return "Olá, "+n+"! Você foi marcado(a) em "+(isOnb(draft)?"um onboarding":"uma tarefa")+" do quadro operacional da GREAT.\n\n"+
     (isOnb(draft)?"Cliente: ":"Tarefa: ")+(draft.title||"(sem título)")+"\n"+
-    "Setor: "+SETORES[draft.setor].name+(isOnb(draft)?(draft.pacote?" · "+draft.pacote:""):" · "+draft.cat)+"\n"+
+    "Setor: "+(isOnbTask(draft)?"Onboarding":SETORES[draft.setor].name)+(isOnb(draft)?(draft.pacote?" · "+draft.pacote:""):" · "+draft.cat)+"\n"+
     (draft.cliente?"Cliente: "+draft.cliente+"\n":"")+
     "Prioridade: "+(PRIOS[draft.prio]||PRIOS.media).n+"\n"+
     (draft.prazo?"Prazo: "+draft.prazo.split("-").reverse().join("/")+(draft.hora?" às "+draft.hora:"")+"\n":"")+
@@ -682,11 +1075,12 @@ function notifyText(){
 function renderModal(){
   const m=$("#modal"); m.replaceChildren();
   const d=draft;
-  const onb=isOnb(d);
+  const onb=isOnb(d), ot=isOnbTask(d);
+  m.classList.toggle("wide",ot);
   const title=bind(h("input",{id:"fTitle",class:"big",value:d.title,placeholder:onb?"Nome do Dr.(a). Ex.: Dra. Joana Kim":"Ex.: Subir campanha de WhatsApp – Dra. Joana"}),"title");
   const setor=h("select",{id:"fSetor"},Object.entries(SETORES).filter(([k])=>k!=="onb").map(([k,s])=>h("option",{value:k,selected:d.setor===k},s.name)));
   const cat=h("select",{id:"fCat"});
-  const fillCats=()=>{ cat.replaceChildren(...SETORES[d.setor].cats.map(c=>h("option",{value:c,selected:d.cat===c},c))); if(!SETORES[d.setor].cats.includes(d.cat)){d.cat=SETORES[d.setor].cats[0];cat.value=d.cat;} };
+  const fillCats=()=>{ if(ot) return; cat.replaceChildren(...SETORES[d.setor].cats.map(c=>h("option",{value:c,selected:d.cat===c},c))); if(!SETORES[d.setor].cats.includes(d.cat)){d.cat=SETORES[d.setor].cats[0];cat.value=d.cat;} };
   fillCats();
   bind(setor,"setor",fillCats); bind(cat,"cat");
   const status=bind(h("select",{id:"fStatus"},colsFor(onb?"onb":"all").map(c=>h("option",{value:c.id,selected:d.status===c.id},c.name))),"status",()=>{
@@ -871,7 +1265,7 @@ function renderModal(){
     });
     if(!d.checklist.length) ckBox.append(h("div",{class:"hint"},"Quebre a tarefa em etapas. Ex.: subir campanha → conferir criativos → enviar print no grupo."));
   }
-  renderCk();
+  if(!ot) renderCk();
   const ckIn=h("textarea",{id:"ckNew",rows:1,class:"ck-in",placeholder:"Nova etapa ou vários itens, um por linha",
     "aria-label":"Novos itens do checklist",onkeydown:e=>{
       if(e.key==="Enter"&&!e.shiftKey&&!e.isComposing){ e.preventDefault(); void addCk(); }
@@ -922,6 +1316,147 @@ function renderModal(){
       return true;
     }catch(error){ if(draft===d) renderCk(); reportError("Falha ao alterar o checklist.",error); return false; }
   }
+
+  function ownerPicker(cur,label,onpick){
+    const ids=team.map(x=>x.email); if(cur&&!ids.includes(cur)) ids.push(cur);
+    const s=h("select",{"aria-label":label,disabled:!canWrite},h("option",{value:""},"Sem responsável"),ids.map(id=>h("option",{value:id,selected:cur===id},nameOf(id))));
+    s.addEventListener("change",()=>onpick(s.value||null));
+    return h("span",{class:"ck-resp"+(cur?"":" empty")},cur?avatar(cur):h("span",{class:"av none",title:"Definir responsável"},"+"),s);
+  }
+
+  // cards-mãe da tarefa de onboarding
+  const maeBox=h("div",{class:"maes"});
+  const openMaes=new Set();
+  const me=myEmail();
+  let soMinhas=false, stFil="";
+  const stBar=h("div",{class:"stfil",role:"group","aria-label":"Filtrar etapas por situação"});
+  function renderStBar(){
+    stBar.replaceChildren();
+    const cnt={today:0,doing:0,waiting:0,done:0,todo:0}; (d.maes||[]).forEach(m=>cnt[maeStatus(m)]++);
+    [["","Todas",(d.maes||[]).length],["today","Hoje",cnt.today],["doing","Em andamento",cnt.doing],["waiting","Aguardando terceiros",cnt.waiting],["todo","A fazer",cnt.todo],["done","Concluídas",cnt.done]].forEach(([k,l,n])=>
+      stBar.append(h("button",{type:"button",class:"chip","aria-pressed":String(stFil===k),onclick:()=>{ stFil=k; renderMaes(); }},l+" ",h("b",null,n))));
+  }
+  const mineTog=h("label",{class:"mine-tog"},h("input",{type:"checkbox",onchange:e=>{ soMinhas=e.target.checked; renderMaes(); }}),"Só as minhas");
+  const logEv=txt=>{ d.hist=d.hist||[]; d.hist.unshift({id:uid(),at:new Date().toISOString(),by:myName(),txt}); if(d.hist.length>80) d.hist.length=80; renderHist(); };
+  const snapshot=()=>clone(d.maes);
+  const undoTo=snap=>()=>{ if(draft!==d) return; d.maes=snap; renderMaes(); touch(); };
+  let maeDrag=null;
+  const clearMaeMarks=()=>maeBox.querySelectorAll(".mae.ck-before,.mae.ck-after").forEach(r=>r.classList.remove("ck-before","ck-after"));
+  const maeTarget=y=>{ const rows=[...maeBox.querySelectorAll(".mae:not(.dragging)")]; const nx=rows.find(r=>{ const b=r.getBoundingClientRect(); return y<b.top+b.height/2; }); return nx?{row:nx,after:false}:{row:rows.at(-1),after:true}; };
+  maeBox.addEventListener("dragover",e=>{ if(maeDrag===null) return; e.preventDefault(); clearMaeMarks(); const {row,after}=maeTarget(e.clientY); row?.classList.add(after?"ck-after":"ck-before"); });
+  maeBox.addEventListener("drop",e=>{ if(maeDrag===null) return; e.preventDefault(); clearMaeMarks(); const {row,after}=maeTarget(e.clientY);
+    if(row){ const ids=d.maes.map(m=>m.id); let to=ids.indexOf(row.dataset.m)+Number(after); if(maeDrag<to) to--; const f=maeDrag; maeDrag=null; const [x]=d.maes.splice(f,1); d.maes.splice(to,0,x); renderMaes(); touch(); } maeDrag=null; });
+  const whenTxt=iso=>{ const dt=new Date(iso); return isNaN(dt)?"":dt.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); };
+  function renderMaes(){
+    d.maes=d.maes||[];
+    const st=onbStats(d), td=todayStr();
+    maeBox.replaceChildren();
+    if(!d.maes.length) maeBox.append(h("div",{class:"hint"},"Nenhum card-mãe ainda. Adicione abaixo."));
+    if(FOCUS_MAE){ openMaes.add(FOCUS_MAE); const fm=FOCUS_MAE; FOCUS_MAE=null; setTimeout(()=>maeBox.querySelector('.mae[data-m="'+fm+'"]')?.scrollIntoView({block:"center"}),60); }
+    if(!openMaes.size){ d.maes.filter(m=>maeStatus(m)==="today").forEach(m=>openMaes.add(m.id)); if(!openMaes.size&&st.atual) openMaes.add(st.atual.id); }
+    const moveMae=(from,to)=>{ if(to<0||to>=d.maes.length||from===to) return false; const [x]=d.maes.splice(from,1); d.maes.splice(to,0,x); renderMaes(); touch(); return true; };
+    d.maes.forEach((mm,mi)=>{
+      const n=mm.itens.length, dn=mm.itens.filter(x=>x.done).length, full=n>0&&dn===n;
+      const maeMine=!!me&&mm.resp===me;
+      const visItens=mm.itens.map((it,ii)=>({it,ii})).filter(({it})=>!soMinhas||maeMine||it.resp===me);
+      if(soMinhas&&!visItens.length) return;
+      const mst=maeStatus(mm);
+      if(stFil&&mst!==stFil) return;
+      const det=h("details",{class:"mae st-"+mst+(full?" full":""),"data-m":mm.id,open:openMaes.has(mm.id)||soMinhas||(!!stFil&&stFil!=="done")});
+      det.addEventListener("toggle",()=>{ if(det.open) openMaes.add(mm.id); else openMaes.delete(mm.id); });
+      const mh=canWrite&&h("button",{type:"button",class:"ck-h",draggable:"true",title:"Arraste ou use as setas ↑ ↓ para mudar a ordem da etapa","aria-label":"Mover etapa “"+mm.t+"”",
+        onclick:e=>e.preventDefault(),
+        onkeydown:e=>{ if(!["ArrowUp","ArrowDown"].includes(e.key)) return; e.preventDefault(); const to=mi+(e.key==="ArrowDown"?1:-1);
+          if(moveMae(mi,to)) maeBox.querySelectorAll(".mae>summary>.ck-h")[to]?.focus(); }},"⋮⋮");
+      if(mh){ mh.addEventListener("dragstart",e=>{ e.stopPropagation(); maeDrag=mi; e.dataTransfer.setData("text/maecard",String(mi)); e.dataTransfer.effectAllowed="move"; det.classList.add("dragging"); });
+        mh.addEventListener("dragend",()=>{ maeDrag=null; det.classList.remove("dragging"); clearMaeMarks(); }); }
+      const late=mm.prazo&&mm.prazo<td&&!full;
+      const sum=h("summary",null,mh,h("span",{class:"chev"},"▶"),h("span",{class:"mt"},(mi+1)+". "+mm.t),h("span",{class:"mst "+mst},ST_LABEL[mst]),
+        mm.prazo&&h("span",{class:"mdate"+(late?" late":"")},(late?"Atrasada · ":"Até ")+fmtDate(mm.prazo)),
+        h("span",{class:"progress"},h("i",{style:"width:"+(n?Math.round(dn/n*100):0)+"%"})),h("span",{class:"mn"},dn+"/"+n),
+        ownerPicker(mm.resp,"Responsável pela etapa “"+mm.t+"”",v=>{ mm.resp=v; logEv("definiu "+(v?nameOf(v):"ninguém")+" como responsável por “"+mm.t+"”"); renderMaes(); touch(); }));
+      const body=h("div",{class:"mae-b"});
+      const moveItem=(from,to)=>{ if(to<0||to>=mm.itens.length||from===to) return false; const [x]=mm.itens.splice(from,1); mm.itens.splice(to,0,x); renderMaes(); touch(); return true; };
+      let dragFrom=null;
+      const clearMarks=()=>body.querySelectorAll(".ck-before,.ck-after").forEach(r=>r.classList.remove("ck-before","ck-after"));
+      const target=y=>{ const rows=[...body.querySelectorAll(".ck:not(.dragging)")]; const nx=rows.find(r=>{ const b=r.getBoundingClientRect(); return y<b.top+b.height/2; }); return nx?{row:nx,after:false}:{row:rows.at(-1),after:true}; };
+      body.addEventListener("dragover",e=>{ if(dragFrom===null) return; e.preventDefault(); clearMarks(); const {row,after}=target(e.clientY); row?.classList.add(after?"ck-after":"ck-before"); });
+      body.addEventListener("drop",e=>{ if(dragFrom===null) return; e.preventDefault(); clearMarks(); const {row,after}=target(e.clientY);
+        if(row){ let to=Number(row.dataset.i)+Number(after); if(dragFrom<to) to--; moveItem(dragFrom,to); } dragFrom=null; });
+      visItens.forEach(({it,ii})=>{
+        const cb=h("input",{type:"checkbox",checked:it.done,disabled:!canWrite,"aria-label":it.t,onchange:()=>{
+          it.done=cb.checked; if(it.done){ it.by=myName(); it.at=new Date().toISOString(); } else { delete it.by; delete it.at; }
+          logEv((it.done?"concluiu":"reabriu")+" “"+it.t+"” ("+mm.t+")"); renderMaes(); touch(); }});
+        const handle=canWrite&&!soMinhas&&h("button",{type:"button",class:"ck-h",draggable:"true",title:"Arraste ou use as setas ↑ ↓ para mudar a ordem","aria-label":"Mover subtarefa “"+it.t+"”",
+          onkeydown:e=>{ if(!["ArrowUp","ArrowDown"].includes(e.key)) return; e.preventDefault(); const to=ii+(e.key==="ArrowDown"?1:-1);
+            if(moveItem(ii,to)) maeBox.querySelector('.mae[data-m="'+mm.id+'"] .ck[data-i="'+to+'"] .ck-h')?.focus(); }},"⋮⋮");
+        const mine=!!me&&(it.resp===me||(maeMine&&!it.resp));
+        const row=h("div",{class:"ck"+(it.done?" done":"")+(mine?" mine":""),"data-i":ii},handle,cb,
+          h("span",{class:"wrap"},h("span",{class:"tx"},it.t),it.done&&it.by?h("small",{class:"who"},"✓ "+it.by+(it.at?" · "+whenTxt(it.at):"")):null),
+          ownerPicker(it.resp,"Responsável pela subtarefa “"+it.t+"”",v=>{ it.resp=v; renderMaes(); touch(); }),
+          canWrite&&removeButton("ck-x","Excluir subtarefa “"+it.t+"”",()=>{ const snap=snapshot(); mm.itens.splice(ii,1); logEv("excluiu a subtarefa “"+it.t+"”"); renderMaes(); touch(); showUndo("Subtarefa excluída.",undoTo(snap)); }));
+        if(handle){ handle.addEventListener("dragstart",e=>{ dragFrom=ii; e.dataTransfer.setData("text/mae",String(ii)); e.dataTransfer.effectAllowed="move"; row.classList.add("dragging"); });
+          handle.addEventListener("dragend",()=>{ dragFrom=null; row.classList.remove("dragging"); clearMarks(); }); }
+        body.append(row);
+      });
+      if(canWrite&&!soMinhas){
+        const inp=h("input",{placeholder:"Nova subtarefa nesta etapa","aria-label":"Nova subtarefa em "+mm.t});
+        const add=()=>{ const v=inp.value.trim(); if(!v) return; mm.itens.push({id:uid(),t:v,done:false,resp:null}); renderMaes(); touch(); };
+        inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){e.preventDefault();add();} });
+        body.append(h("div",{class:"mae-add"},inp,h("button",{class:"btn small",type:"button",onclick:add},"Adicionar")));
+        let armed=false;
+        const allBtn=h("button",{class:"btn small",type:"button",onclick:()=>{
+          const snap=snapshot(), to=!full, now=new Date().toISOString();
+          mm.itens.forEach(i=>{ if(i.done!==to){ i.done=to; if(to){ i.by=myName(); i.at=now; } else { delete i.by; delete i.at; } } });
+          logEv((to?"concluiu a etapa":"reabriu a etapa")+" “"+mm.t+"”"); renderMaes(); touch();
+          showUndo(to?"Etapa marcada como concluída.":"Etapa reaberta.",undoTo(snap)); }},full?"Reabrir etapa":"Concluir etapa inteira");
+        const fase=mm.fase||(mm.hoje?"hoje":null);
+        const setFase=f=>{ mm.hoje=null; mm.fase=fase===f?null:f; logEv(mm.fase==="aguardando"?"colocou em aguardando terceiros a etapa “"+mm.t+"”":mm.fase==="hoje"?"marcou para hoje a etapa “"+mm.t+"”":mm.fase==="andamento"?"colocou em andamento a etapa “"+mm.t+"”":"tirou de Hoje/Em andamento a etapa “"+mm.t+"”"); renderMaes(); touch(); };
+        const hojeBtn=!full&&h("span",{class:"seg",role:"group","aria-label":"Situação da etapa"},
+          h("button",{type:"button","aria-pressed":String(fase==="hoje"),onclick:()=>setFase("hoje")},"Fazer hoje"),
+          h("button",{type:"button","aria-pressed":String(fase==="andamento"),onclick:()=>setFase("andamento")},"Em andamento"),
+          h("button",{type:"button","aria-pressed":String(fase==="aguardando"),onclick:()=>setFase("aguardando")},"Aguardando terceiros"));
+        const date=h("input",{type:"date",value:mm.prazo||"","aria-label":"Prazo da etapa "+mm.t});
+        date.addEventListener("change",()=>{ mm.prazo=date.value||null; renderMaes(); touch(); });
+        const ren=h("button",{class:"btn ghost small",type:"button",onclick:()=>{
+          const ri=h("input",{class:"col-in",value:mm.t,"aria-label":"Nome do card-mãe"});
+          const end=ok=>{ if(ok&&ri.value.trim()&&ri.value.trim()!==mm.t){ mm.t=ri.value.trim(); touch(); } renderMaes(); };
+          ri.addEventListener("keydown",e=>{ if(e.key==="Enter"){e.preventDefault();end(true);} if(e.key==="Escape"){e.preventDefault();end(false);} });
+          ri.addEventListener("blur",()=>end(true));
+          sum.querySelector(".mt").replaceWith(ri); ri.focus(); ri.select(); }},"Renomear");
+        const del=h("button",{class:"btn ghost small",type:"button",style:"color:var(--crit)",onclick:()=>{
+          if(!armed){ armed=true; del.textContent="Confirmar exclusão"; setTimeout(()=>{ armed=false; if(del.isConnected) del.textContent="Excluir etapa"; },4000); return; }
+          const snap=snapshot(); d.maes.splice(mi,1); openMaes.delete(mm.id); logEv("excluiu a etapa “"+mm.t+"”"); renderMaes(); touch(); showUndo("Etapa excluída.",undoTo(snap)); }},"Excluir etapa");
+        body.append(h("div",{class:"mae-tools"},hojeBtn,allBtn,h("label",{class:"hint",style:"display:flex;gap:6px;align-items:center"},"Prazo da etapa",date),h("span",{class:"grow"}),ren,del));
+      }
+      det.append(sum,body); maeBox.append(det);
+    });
+    renderStBar();
+    if(stFil&&!maeBox.querySelector(".mae")) maeBox.append(h("div",{class:"hint"},"Nenhuma etapa "+(stFil==="today"?"para hoje":stFil==="doing"?"em andamento":stFil==="waiting"?"aguardando terceiros":stFil==="done"?"concluída":"a fazer")+"."));
+    if(soMinhas&&!maeBox.querySelector(".mae")) maeBox.append(h("div",{class:"hint"},me?"Nenhuma subtarefa com você neste onboarding.":"Selecione seu nome em “Você” no topo para ver as suas."));
+    if(canWrite&&!soMinhas){
+      const src=maeSource(); const names=[...new Set([...src.map(t=>t.t),...maeTemplates().map(t=>t.t)])];
+      const dl=h("datalist",{id:"maeTpl"},names.map(t=>h("option",{value:t})));
+      const inp=h("input",{placeholder:"Nome do novo card-mãe (escolha um do modelo ou escreva outro)","aria-label":"Novo card-mãe",list:"maeTpl"});
+      const add=()=>{ const v=inp.value.trim(); if(!v) return;
+        const tp=src.find(t=>t.t.toUpperCase()===v.toUpperCase())||maeTemplates().find(t=>t.t.toUpperCase()===v.toUpperCase());
+        const nm={id:uid(),t:tp?tp.t:v,resp:tp&&tp.resps.length===1?tp.resps[0]:null,itens:(tp?tp.itens:[]).map(x=>({id:uid(),t:x,done:false,resp:null}))};
+        d.maes.push(nm); openMaes.add(nm.id); logEv("adicionou a etapa “"+nm.t+"”"); renderMaes(); touch();
+        setTimeout(()=>maeBox.querySelector('.mae[data-m="'+nm.id+'"]')?.scrollIntoView({block:"nearest"}),30); };
+      inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){e.preventDefault();add();} });
+      maeBox.append(h("div",{class:"mae-new"},inp,dl,h("button",{class:"btn primary small",type:"button",onclick:add},"+ Card-mãe")),
+        h("div",{class:"hint"},"Se o nome for de um card-mãe do modelo, as subtarefas dele já vêm junto."));
+    }
+    const tot=$("#maeTot"); if(tot) tot.textContent=st.maesOk+"/"+st.nMaes+" etapas · "+st.done+"/"+st.total+" subtarefas";
+  }
+  const histBox=h("div",{class:"hist"});
+  function renderHist(){
+    histBox.replaceChildren();
+    const hs=d.hist||[];
+    if(!hs.length){ histBox.append(h("div",null,"Nada registrado ainda.")); return; }
+    hs.slice(0,40).forEach(e=>histBox.append(h("div",null,h("b",null,e.by||"Alguém")," "+e.txt+" · "+whenTxt(e.at))));
+  }
+  renderHist();
 
   // anexos (PDF e CSV)
   const anxBox=h("div",{class:"anexos"});
@@ -1031,6 +1566,10 @@ const button=e.currentTarget;button.disabled=true;
           else if(button.isConnected) button.disabled=false; }},onb?"Criar cliente":"Criar tarefa"))
     : h("button",{class:"btn primary",type:"button",onclick:closeScrim},"Fechar");
 
+  const kindSel=draftIsNew&&!onb?h("div",{class:"kind-sel",role:"group","aria-label":"Tipo de tarefa"},
+    h("button",{type:"button",class:"kind-opt","aria-pressed":String(!ot),onclick:()=>setDraftKind("normal")},h("b",null,"Tarefa normal"),h("span",{class:"hint"},"Setor, categoria e checklist próprio")),
+    h("button",{type:"button",class:"kind-opt","aria-pressed":String(ot),onclick:()=>setDraftKind("onboarding")},h("b",null,"Tarefa de onboarding"),h("span",{class:"hint"},"Já vem com todos os cards-mãe e subtarefas"))):null;
+
   let body;
   if(onb){
     const inp=(id,key,attrs)=>bind(h("input",Object.assign({id,value:d[key]||""},attrs||{})),key);
@@ -1060,10 +1599,21 @@ const button=e.currentTarget;button.disabled=true;
       h("div",{class:"section-t"},"Comentários"),
       h("div",{class:"row"},cmIn,h("button",{class:"btn",type:"button",onclick:addCm},"Comentar")),
       cmBox);
+  } else if(ot){
+    body=h("div",{class:"m-b"},kindSel,
+      field("Nome do onboarding / cliente",title,true,"fTitle"),
+      field("Cliente (doutora)",cliente,false,"fCliente"), field("Coluna",status,false,"fStatus"),
+      field("Prioridade",prio,false,"fPrio2"), field("Prazo (data e horário)",prazoBox,false,"fPrazo"),
+      h("div",{class:"field full"},h("label",null,"Responsáveis"),resp), notify,
+      field("Observações",desc,true,"fDesc"),
+      h("div",{class:"section-t"},h("span",null,"Cards-mãe do onboarding"),h("span",{style:"display:flex;gap:12px;align-items:center"},mineTog,h("span",{class:"hint",id:"maeTot"}))), stBar, maeBox,
+      h("div",{class:"section-t"},"Anexos (PDF e CSV)",anxBtn), fileIn, anxBox, h("div",{class:"row"},anxMsg),
+      h("div",{class:"section-t"},"Histórico"), histBox,
+      h("div",{class:"section-t"},"Comentários"), h("div",{class:"row"},cmIn,h("button",{class:"btn",type:"button",onclick:addCm},"Comentar")), cmBox);
   }
   m.append(
-    h("div",{class:"m-h"},h("h3",{id:"mTitle"},onb?(draftIsNew?"Novo cliente em onboarding":"Onboarding"):draftIsNew?(/\(cópia\)$/.test(d.title||"")?"Cópia da tarefa":"Nova tarefa"):"Tarefa"),h("button",{class:"btn ghost",type:"button","aria-label":"Fechar",onclick:closeScrim},"✕")),
-    body||h("div",{class:"m-b"},
+    h("div",{class:"m-h"},h("h3",{id:"mTitle"},ot?(draftIsNew?"Nova tarefa de onboarding":"Tarefa de onboarding"):onb?(draftIsNew?"Novo cliente em onboarding":"Onboarding"):draftIsNew?(/\(cópia\)$/.test(d.title||"")?"Cópia da tarefa":"Nova tarefa"):"Tarefa"),h("button",{class:"btn ghost",type:"button","aria-label":"Fechar",onclick:closeScrim},"✕")),
+    body||h("div",{class:"m-b"},kindSel,
       field("Título",title,true,"fTitle"),
       field("Setor",setor,false,"fSetor"), field("Categoria",cat,false,"fCat"),
       fixaBox, field("Coluna",status,false,"fStatus"), field("Prioridade",prio,false,"fPrio2"),
@@ -1087,6 +1637,7 @@ const button=e.currentTarget;button.disabled=true;
       element.disabled=true;
     }
   }
+  if(ot) renderMaes();
   if(onb) ckIn.placeholder="Novo item na etapa atual";
   if(!team.length) resp.append(h("div",{class:"hint"},"Cadastre a equipe no botão Equipe para marcar responsáveis."));
 }
@@ -1148,6 +1699,49 @@ function openBoardCfg(){
       err),
     h("div",{class:"m-f"},h("button",{class:"btn",type:"button",onclick:()=>{ W.tabs=clone(DEFAULT_CFG.tabs); W.cols=clone(DEFAULT_CFG.cols); W.onbCols=clone(DEFAULT_CFG.onbCols); err.textContent="Padrão restaurado. Clique em Salvar para aplicar."; draw(); }},"Restaurar padrão"),
       h("div",{style:"display:flex;gap:8px"},h("button",{class:"btn",type:"button",onclick:closeScrim},"Cancelar"),h("button",{class:"btn primary",type:"button",onclick:save},"Salvar"))));
+  openScrim();
+}
+
+function openModelo(){
+  if(MODE!=="ok"||!canWrite) return;
+  flush(); draft=null; const m=$("#modal"); m.className="modal wide";
+  let W=maeSource().map(x=>({id:uid(),t:x.t,resp:x.resps&&x.resps.length===1?x.resps[0]:null,itens:x.itens.slice()}));
+  const err=h("div",{class:"hint",style:"grid-column:1/-1;color:var(--crit)"});
+  const list=h("div",{style:"display:contents"});
+  function draw(){
+    list.replaceChildren();
+    W.forEach((x,i)=>{
+      const ids=team.map(p=>p.email); if(x.resp&&!ids.includes(x.resp)) ids.push(x.resp);
+      const resp=h("select",{"aria-label":"Responsável padrão"},h("option",{value:""},"Sem responsável padrão"),ids.map(id=>h("option",{value:id,selected:x.resp===id},nameOf(id))));
+      resp.addEventListener("change",()=>{ x.resp=resp.value||null; });
+      const nm=h("input",{value:x.t,"aria-label":"Nome do card-mãe",oninput:e=>{ x.t=e.target.value; }});
+      const ta=h("textarea",{"aria-label":"Subtarefas, uma por linha",oninput:e=>{ x.itens=e.target.value.split(/\r?\n/).map(l=>l.trim()).filter(Boolean); }},x.itens.join("\n"));
+      list.append(h("div",{class:"mdl-row"},
+        h("div",{class:"ord"},h("span",{class:"hint"},String(i+1)),
+          h("button",{class:"btn small",type:"button","aria-label":"Subir",onclick:()=>{ if(i>0){ [W[i-1],W[i]]=[W[i],W[i-1]]; draw(); } }},"↑"),
+          h("button",{class:"btn small",type:"button","aria-label":"Descer",onclick:()=>{ if(i<W.length-1){ [W[i+1],W[i]]=[W[i],W[i+1]]; draw(); } }},"↓")),
+        h("div",{class:"f"},nm,resp,h("label",{class:"hint"},"Subtarefas (uma por linha)"),ta),
+        h("button",{class:"btn ghost small",type:"button",style:"color:var(--crit)",onclick:()=>{ W.splice(i,1); draw(); }},"Excluir")));
+    });
+    const nIn=h("input",{placeholder:"Nome do novo card-mãe","aria-label":"Nome do novo card-mãe"});
+    const add=()=>{ const v=nIn.value.trim(); if(!v) return; W.push({id:uid(),t:v,resp:null,itens:[]}); draw(); };
+    nIn.addEventListener("keydown",e=>{ if(e.key==="Enter"){e.preventDefault();add();} });
+    list.append(h("div",{class:"row"},nIn,h("button",{class:"btn",type:"button",onclick:add},"+ Card-mãe")));
+  }
+  draw();
+  const save=async()=>{
+    const clean=W.map(x=>({t:x.t.trim(),resp:x.resp||null,itens:x.itens})).filter(x=>x.t);
+    if(!clean.length){ err.textContent="O modelo precisa de pelo menos um card-mãe."; return; }
+    try{ await DB.saveModelo({maes:clean}); MODELO={maes:clean}; closeScrim(); banner("Modelo de onboarding salvo. Ele vale para os onboardings criados a partir de agora."); }
+    catch(e){ err.textContent="Não foi possível salvar o modelo."; }
+  };
+  m.replaceChildren(
+    h("div",{class:"m-h"},h("h3",{id:"mTitle"},"Modelo de onboarding"),h("button",{class:"btn ghost",type:"button","aria-label":"Fechar",onclick:closeScrim},"✕")),
+    h("div",{class:"m-b"},
+      h("div",{class:"hint",style:"grid-column:1/-1"},"Estas etapas e subtarefas entram nas novas tarefas de onboarding."),
+      list,err),
+    h("div",{class:"m-f"},h("button",{class:"btn",type:"button",onclick:()=>{ W=maeTemplates().map(x=>({id:uid(),t:x.t,resp:x.resps.length===1?x.resps[0]:null,itens:x.itens.slice()})); draw(); err.textContent="Recarregado dos cards “| MÃE” do quadro. Clique em Salvar para aplicar."; }},"Recarregar dos cards | MÃE"),
+      h("div",{style:"display:flex;gap:8px"},h("button",{class:"btn",type:"button",onclick:closeScrim},"Cancelar"),h("button",{class:"btn primary",type:"button",onclick:save},"Salvar modelo"))));
   openScrim();
 }
 
@@ -1270,12 +1864,17 @@ function openTeam(){
 $("#newBtn").addEventListener("click",()=>newTask(null));
 $("#show-all-tasks").addEventListener("click",()=>selectView("all"));
 $("#cfgBtn").addEventListener("click",openBoardCfg);
+$("#modelBtn").addEventListener("click",openModelo);
+$("#fOnbOnly").addEventListener("click",()=>{ F.onbOnly=!F.onbOnly; render(); });
 $("#teamBtn").addEventListener("click",openTeam);
-$("#q").addEventListener("input",e=>{F.q=e.target.value;renderBoard();});
-$("#fResp").addEventListener("change",e=>{F.resp=e.target.value;renderBoard();});
-$("#fPrio").addEventListener("change",e=>{F.prio=e.target.value;renderBoard();});
-$("#fTime").addEventListener("change",e=>{F.time=e.target.value;renderBoard();});
-$("#fPac").addEventListener("change",e=>{F.pac=e.target.value;renderBoard();});
+$("#q").addEventListener("input",e=>{F.q=e.target.value;render();});
+$("#fResp").addEventListener("change",e=>{F.resp=e.target.value;render();});
+$("#fCli").addEventListener("change",e=>{F.cli=e.target.value;render();});
+$("#fStale").addEventListener("change",e=>{F.stale=e.target.value;render();});
+$("#fClear").addEventListener("click",()=>{ Object.assign(F,{q:"",resp:"",prio:"",mine:false,late:false,today:false,time:"",pac:"",onbOnly:false,cli:"",stale:""}); banner(""); render(); });
+$("#fPrio").addEventListener("change",e=>{F.prio=e.target.value;render();});
+$("#fTime").addEventListener("change",e=>{F.time=e.target.value;render();});
+$("#fPac").addEventListener("change",e=>{F.pac=e.target.value;render();});
 $("#fMine").addEventListener("click",()=>{ if(!myEmail()){ $("#meSel").focus(); banner("Selecione seu nome em “Você” para ver suas tarefas."); return; } banner(""); F.mine=!F.mine; render(); });
 $("#fLate").addEventListener("click",()=>{F.late=!F.late; if(F.late)F.today=false; render();});
 $("#fToday").addEventListener("click",()=>{F.today=!F.today; if(F.today)F.late=false; render();});
@@ -1313,9 +1912,12 @@ function refreshOpenTask(){
   if(!draft||draftIsNew) return;
   const fresh=tasks.find(t=>t.id===draft.id);
   if(!fresh) return;
-  const fields=["comments","anexos","checklist"];
+  const fields=["comments","anexos","checklist",...(isOnbTask(fresh)?["maes","hist"]:[])];
   if(fields.every(key=>JSON.stringify(draft[key])===JSON.stringify(fresh[key]))) return;
-  for(const key of fields) draft[key]=fresh[key];
+  for(const key of fields){
+    draft[key]=clone(fresh[key]??[]);
+    if(draftBase) draftBase[key]=clone(draft[key]);
+  }
   const modal=$("#modal");
   if(!modal.contains(document.activeElement)||document.activeElement.tagName==="BUTTON") renderModal();
 }
@@ -1332,7 +1934,7 @@ async function synchronizeBoard(initial=false){
       initial?DB.memberPhotosReady().catch(()=>false):null
     ]);
     if(startedAt!==taskEpoch||chains.size||saveTimer) return;
-    const previous=JSON.stringify([tasks,allTeam,CFG]);
+    const previous=JSON.stringify([tasks,allTeam,CFG,MODELO]);
     tasks=rows; allTeam=members; team=allTeam.filter(m=>m.active);
     applyCfg(config);
     if(organization!==null) organizationReady=organization;
@@ -1342,7 +1944,7 @@ async function synchronizeBoard(initial=false){
     $("#account").textContent=snapshot?"Cópia local":"Acesso público";
     $("#exportHtml").hidden=false;
     $("#exportBoard").hidden=false;
-    if(loaded||previous!==JSON.stringify([tasks,allTeam,CFG])){
+    if(loaded||previous!==JSON.stringify([tasks,allTeam,CFG,MODELO])){
       refreshOpenTask();
       redrawTasks();
     }

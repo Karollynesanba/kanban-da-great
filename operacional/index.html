@@ -267,6 +267,84 @@ table.csv th{background:var(--accent-soft);position:sticky;top:0}
 }
 
 #account { color:#fff; font-size:.875rem; }
+/* card especial de onboarding */
+.card.onbtask{border:2px solid var(--accent);background:linear-gradient(180deg,#fff 0,#fff 60%,var(--accent-soft) 100%);padding-top:12px}
+.card.onbtask::before{background:var(--accent);width:5px}
+.card.onbtask .kind{font:800 11px var(--f-display);letter-spacing:1px;color:#fff;background:var(--accent);padding:3px 8px;border-radius:4px}
+.card.onbtask .title{font-size:15px}
+.card.onbtask .bigbar{height:6px;background:#f1dfe2;border-radius:3px;overflow:hidden}
+.card.onbtask .bigbar i{display:block;height:100%;background:var(--ok)}
+.card.onbtask .cur{font-size:12px;color:var(--ink)}
+.card.onbtask .cur b{color:var(--accent)}
+/* seletor de tipo */
+.kind-sel{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
+.kind-opt{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fff;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px}
+.kind-opt b{font:700 14px var(--f-display)}
+.kind-opt[aria-pressed="true"]{border:2px solid var(--accent);background:var(--accent-soft)}
+/* cards-mãe dentro do onboarding */
+.maes{grid-column:1/-1;display:flex;flex-direction:column;gap:8px}
+.mae{border:1px solid var(--line);border-radius:9px;background:#fff}
+.mae[open]{border-color:var(--accent)}
+.mae.dragging{opacity:.4}.mae.ck-before{box-shadow:0 -3px 0 0 var(--accent)}.mae.ck-after{box-shadow:0 3px 0 0 var(--accent)}
+.mae>summary{list-style:none;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px}
+.mae>summary::-webkit-details-marker{display:none}
+.mae>summary .chev{transition:transform .15s;color:var(--muted);flex:none}
+.mae[open]>summary .chev{transform:rotate(90deg)}
+.mae .mt{flex:1;font-weight:600;overflow-wrap:anywhere}
+.mae .mn{font-size:12px;color:var(--muted);font-variant-numeric:tabular-nums;white-space:nowrap}
+.mae.full .mt{color:var(--ok)}
+.mae-b{padding:4px 12px 12px 34px;display:flex;flex-direction:column;gap:6px}
+.mae-add{display:flex;gap:6px}
+.mae-tools{display:flex;gap:6px;justify-content:flex-end;border-top:1px dashed var(--line);padding-top:6px;margin-top:2px}
+.mae-new{display:flex;gap:8px;margin-top:4px}
+.mae-new input{flex:1;padding:8px 10px;border:1px dashed var(--accent);border-radius:8px;background:#fff}
+.card.etapa{border:1px dashed var(--accent);background:#fff;padding-top:9px}
+.card.etapa::before{background:var(--accent)}
+.card.etapa .kind{font:800 10px var(--f-display);letter-spacing:.8px;color:var(--accent);background:var(--accent-soft);padding:2px 7px;border-radius:4px}
+.card.etapa .title{font-size:13.5px}
+.card.etapa .client{font-weight:600;color:var(--ink)}
+.seg{display:inline-flex;border:1px solid var(--line);border-radius:8px;overflow:hidden}
+.seg button{border:0;background:#fff;padding:5px 10px;font-size:12.5px;cursor:pointer;border-right:1px solid var(--line)}
+.seg button:last-child{border-right:0}
+.seg button[aria-pressed="true"]{background:var(--accent);color:#fff;font-weight:600}
+.mst{font:700 11px var(--f-body);padding:2px 8px;border-radius:999px;white-space:nowrap}
+.mst.waiting{background:var(--accent-soft);color:var(--accent)}
+.mae.st-waiting{border-left:4px solid var(--accent)}
+.mst.done{background:#e3f3ee;color:#1f6b55}.mst.doing{background:#fff1dc;color:#9a5a00}.mst.today{background:var(--accent);color:#fff}.mst.todo{background:var(--col);color:var(--muted)}
+.mae.st-today{border-color:var(--accent);box-shadow:0 0 0 2px var(--accent-soft)}
+.mae.st-doing{border-left:4px solid var(--warn)}
+.mae.st-done{border-left:4px solid var(--ok)}
+.stfil{grid-column:1/-1;display:flex;flex-wrap:wrap;gap:6px}
+.stfil .chip b{font-variant-numeric:tabular-nums}
+.mae .mdate{font-size:11.5px;font-weight:600;padding:2px 7px;border-radius:4px;background:var(--col);color:var(--muted);white-space:nowrap}
+.mae .mdate.late{background:#fde8eb;color:var(--crit)}
+.mae-tools input[type=date]{padding:4px 7px;border:1px solid var(--line);border-radius:6px;font-size:12.5px}
+.mae-tools{flex-wrap:wrap;align-items:center}
+.mae-tools .grow{flex:1}
+.ck.mine{background:#fff7e0;border-radius:6px;box-shadow:inset 3px 0 0 var(--warn)}
+.ck.done>span.wrap{text-decoration:none;color:inherit}
+.ck.done .tx{text-decoration:line-through;color:var(--muted)}
+.ck .who{display:block;font-size:11.5px;color:var(--muted);text-decoration:none!important}
+.mine-tog{display:flex;align-items:center;gap:6px;font-size:13px;font-weight:500;text-transform:none;letter-spacing:0;font-family:var(--f-body)}
+.hist{grid-column:1/-1;display:flex;flex-direction:column;gap:4px;max-height:220px;overflow:auto;font-size:12.5px;color:var(--muted)}
+.hist b{color:var(--ink);font-weight:600}
+.toast{position:fixed;left:50%;bottom:24px;transform:translateX(-50%);background:var(--ink);color:#fff;border-radius:10px;padding:10px 12px 10px 16px;display:flex;gap:12px;align-items:center;z-index:50;box-shadow:0 10px 30px rgba(0,0,0,.3)}
+.toast .btn{background:#fff;color:var(--ink);border-color:#fff}
+.onb-strip{margin:12px 20px 0;display:flex;flex-wrap:wrap;gap:6px;align-items:center;font-size:12.5px}
+.onb-strip[hidden]{display:none}
+.onb-strip .st{border:1px solid var(--line);border-radius:999px;padding:3px 10px;background:#fff}
+.onb-strip .st b{color:var(--accent)}
+.card.onbtask .who-now{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted)}
+.card.onbtask .who-now .av{width:20px;height:20px;font-size:9.5px}
+.mdl-row{grid-column:1/-1;border:1px solid var(--line);border-radius:9px;padding:10px;display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:8px;align-items:start}
+.mdl-row .ord{display:flex;flex-direction:column;gap:4px}
+.mdl-row .f{display:flex;flex-direction:column;gap:6px}
+.mdl-row input,.mdl-row textarea,.mdl-row select{padding:7px 9px;border:1px solid var(--line);border-radius:7px;width:100%;background:#fff}
+.mdl-row textarea{min-height:90px;resize:vertical;line-height:1.45}
+.mae-add input{flex:1;padding:6px 9px;border:1px solid var(--line);border-radius:7px}
+.modal.wide{max-width:860px}
+#fClear[hidden],#fOnbOnly[hidden]{display:none}
+@media(max-width:640px){.mae>summary,.mae-add,.mae-new,.seg{flex-wrap:wrap}.mae-b{padding-left:12px}.mae .mt{min-width:120px}.mae-add input,.mae-new input{min-width:0}}
 </style>
 </head>
 <body>
@@ -285,6 +363,7 @@ table.csv th{background:var(--accent-soft);position:sticky;top:0}
       <button class="btn" id="exportBoard" type="button" hidden>Exportar JSON</button>
       <div class="me"><label for="meSel">Você:</label><select id="meSel"></select></div>
       <button class="btn" id="cfgBtn" type="button">Editar abas e colunas</button>
+      <button class="btn" id="modelBtn" type="button" hidden>Modelo de onboarding</button>
       <button class="btn" id="teamBtn" type="button">Equipe</button>
       <button class="btn primary" id="newBtn" type="button">+ Nova tarefa</button>
     </div>
@@ -294,6 +373,10 @@ table.csv th{background:var(--accent-soft);position:sticky;top:0}
 
 <div class="bar">
   <input type="search" id="q" placeholder="Buscar por tarefa ou cliente" aria-label="Buscar">
+  <select id="fCli" aria-label="Filtrar por cliente"></select>
+  <select id="fStale" aria-label="Filtrar por cards parados">
+    <option value="">Parados: todos</option><option value="3">Parados há +3 dias</option><option value="7">Parados há +7 dias</option><option value="15">Parados há +15 dias</option>
+  </select>
   <select id="fResp" aria-label="Filtrar por responsável"></select>
   <select id="fPrio" aria-label="Filtrar por prioridade">
     <option value="">Todas as prioridades</option>
@@ -302,9 +385,11 @@ table.csv th{background:var(--accent-soft);position:sticky;top:0}
   </select>
   <select id="fTime" class="onbOnly" aria-label="Filtrar por time" hidden></select>
   <select id="fPac" class="onbOnly" aria-label="Filtrar por pacote" hidden></select>
+  <button class="chip" id="fOnbOnly" type="button" aria-pressed="false">Só onboardings <span class="n" id="nOnb">0</span></button>
   <button class="chip" id="fMine" type="button" aria-pressed="false">Minhas tarefas <span class="n" id="nMine">0</span></button>
   <button class="chip late" id="fLate" type="button" aria-pressed="false"><span class="dot"></span><span id="lateLabel">Atrasadas</span> <span class="n" id="nLate">0</span></button>
   <button class="chip" id="fToday" type="button" aria-pressed="false">Vencem hoje <span class="n" id="nToday">0</span></button>
+  <button class="btn small" id="fClear" type="button" hidden>Limpar</button>
   <span class="spacer"></span>
   <span class="status" id="status">Conectando…</span>
 </div>
@@ -312,6 +397,7 @@ table.csv th{background:var(--accent-soft);position:sticky;top:0}
 <div class="banner" id="offline-note" hidden></div>
 
 <div class="banner" id="sector-empty" hidden>Esta aba está vazia com os filtros atuais. <button class="btn" id="show-all-tasks" type="button">Abrir a aba Todos</button></div>
+<div class="onb-strip" id="onbStrip" hidden></div>
 <main>
   <div class="board" id="board"></div>
   <section id="overview-onboarding" aria-labelledby="overview-onboarding-title" hidden>

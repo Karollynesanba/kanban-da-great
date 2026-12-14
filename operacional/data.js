@@ -1,14 +1,14 @@
 import config from './config.js';
 
 const mutations = [
-  'saveConfig', 'addMember', 'removeMember', 'deleteTask',
+  'saveConfig', 'saveModelo', 'addMember', 'removeMember', 'deleteTask',
   'editChecklist', 'reorderCards', 'setMemberPhoto', 'comment', 'removeAttachment', 'copyAttachments'
 ];
 const taskKeys = [
   'id', 'title', 'setor', 'cat', 'status', 'prio', 'prazo', 'hora', 'resps', 'cliente', 'link',
   'aguardando', 'desc', 'repetirDias', 'serieId', 'instancia', 'visivelEm', 'checklist', 'insta',
   'pacote', 'time', 'gestor', 'dataEntrada', 'contrato', 'orcamento', 'reuniaoData', 'reuniaoHora',
-  'reuniaoStatus', 'pagamento', 'procedimento', 'perfilStatus', 'linkDrive', 'linkTrello'
+  'reuniaoStatus', 'pagamento', 'procedimento', 'perfilStatus', 'linkDrive', 'linkTrello', 'maes', 'hist'
 ];
 const compactTask = task => task && Object.fromEntries(taskKeys.map(key => [key, task[key]]));
 

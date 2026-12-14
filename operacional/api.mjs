@@ -25,6 +25,19 @@ const noArgs = args => args.length === 0;
 const oneId = args => args.length === 1 && id(args[0]);
 const oneUUID = args => args.length === 1 && uuid(args[0]);
 const memberPhoto = photo => text(photo, 100000) && /^data:image\/jpeg;base64,[A-Za-z0-9+/]+={0,2}$/.test(photo);
+const list = (value, max, valid) => Array.isArray(value) && value.length <= max && value.every(valid);
+const optional = (value, valid) => value == null || valid(value);
+const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+const subtask = item => object(item) && uuid(item.id) && text(item.t, 2000) &&
+  typeof item.done === 'boolean' && optional(item.resp, uuid) &&
+  optional(item.by, value => text(value, 120)) && optional(item.at, value => text(value, 40));
+const stage = value => object(value) && uuid(value.id) && text(value.t, 500) &&
+  optional(value.resp, uuid) && optional(value.prazo, date) &&
+  optional(value.fase, phase => ['hoje', 'andamento', 'aguardando'].includes(phase)) && list(value.itens, 150, subtask);
+const onboardingTask = value => value.setor === 'onbtask'
+  ? list(value.maes, 100, stage) && (value.hist == null || list(value.hist, 80, entry =>
+    object(entry) && uuid(entry.id) && text(entry.txt, 4000) && text(entry.at, 40) && text(entry.by, 120)))
+  : value.maes === undefined && value.hist === undefined;
 const actions = {
   listTasksPage: ([start, limit]) => natural(start, 200_000) && natural(limit, 100) && limit >= 1,
   listTeam: noArgs,
@@ -34,8 +47,8 @@ const actions = {
     (photo == null || memberPhoto(photo)),
   config: noArgs,
   getTask: oneId,
-  saveTask: ([next, previous]) => object(next) && id(next.id) && text(next.title, 500) &&
-    (!previous || (object(previous) && previous.id === next.id)),
+  saveTask: ([next, previous]) => object(next) && id(next.id) && text(next.title, 500) && onboardingTask(next) &&
+    (!previous || (object(previous) && previous.id === next.id && onboardingTask(previous))),
   deleteTask: oneId,
   editChecklist: ([taskId, action, item, index]) => id(taskId) && object(item) && (
     action === 'adicionar' ? text(item.t, 2000) :
@@ -58,6 +71,8 @@ const actions = {
   copyAttachments: ([source, destination]) => id(source) && id(destination) && source !== destination,
   exportBoard: noArgs,
   saveConfig: ([config]) => object(config) && Array.isArray(config.tabs) && Array.isArray(config.cols) && Array.isArray(config.onbCols),
+  saveModelo: ([model]) => object(model) && list(model.maes, 100, item => object(item) && text(item.t, 500) &&
+    (item.resp === null || uuid(item.resp)) && list(item.itens, 150, value => text(value, 2000))) && model.maes.length > 0,
   removeMember: oneUUID,
   setMemberPhoto: ([memberId, photo]) => uuid(memberId) && (photo === null || memberPhoto(photo))
 };
