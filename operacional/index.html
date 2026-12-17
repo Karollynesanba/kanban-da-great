@@ -26,7 +26,7 @@
   color-scheme:light;
 }
 *{box-sizing:border-box}
-html,body{height:100%;margin:0}
+html,body{margin:0}
 body{background:var(--bg);color:var(--ink);font:14px/1.45 var(--f-body);display:flex;flex-direction:column}
 button,input,select,textarea{font:inherit;color:inherit}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
@@ -69,12 +69,10 @@ h1{font:800 20px/1.1 var(--f-display);margin:0;text-wrap:balance;letter-spacing:
 .status{font-size:12px;color:var(--muted)}
 .status.warn{color:var(--warn)}
 
-main{flex:1;min-height:0;overflow-x:auto;overflow-y:hidden;padding:16px 20px 20px}
-main:has(#overview-onboarding:not([hidden])){overflow-y:auto}
+main{flex:1;min-width:0;overflow-x:auto;overflow-y:visible;padding:16px 20px 20px}
 .board:has(.gate){display:block;min-width:0}
-.board{display:grid;grid-template-columns:repeat(var(--ncol,5),var(--wcol,390px));gap:14px;height:100%;width:max-content}
+.board{display:grid;grid-template-columns:repeat(var(--ncol,5),var(--wcol,390px));gap:14px;align-items:start;width:max-content}
 .board.onb{--wcol:300px}
-main:has(#overview-onboarding:not([hidden])) .board{height:clamp(260px,50vh,520px)}
 #overview-onboarding h2.overview-title{margin:18px 0 10px;font:700 16px var(--f-display)}
 #sector-empty .btn{margin-left:8px}
 .col{min-width:0;background:var(--col);border-radius:10px;display:flex;flex-direction:column;min-height:0;border:1px solid var(--line);width:100%}
@@ -95,7 +93,7 @@ main:has(#overview-onboarding:not([hidden])) .board{height:clamp(260px,50vh,520p
 .cfg-row .lock{font-size:12px;color:var(--muted);padding:0 6px}
 @media (max-width:640px){.cfg-row{grid-template-columns:1fr auto auto auto}.cfg-row .cats{grid-column:1/-1;order:5}}
 .col-h .n{font-variant-numeric:tabular-nums;color:var(--muted);font-size:12px;font-weight:600}
-.col-b{flex:1;overflow-y:auto;padding:2px 10px 10px;display:flex;flex-direction:column;gap:8px}
+.col-b{flex:1;padding:2px 10px 10px;display:flex;flex-direction:column;gap:8px}
 .add-inline{border:1px dashed var(--line);background:transparent;border-radius:8px;padding:8px;color:var(--muted);cursor:pointer;text-align:left}
 .add-inline:hover{color:var(--ink);border-color:var(--muted)}
 .empty{color:var(--muted);font-size:12.5px;padding:10px 4px}
@@ -167,6 +165,8 @@ main:has(#overview-onboarding:not([hidden])) .board{height:clamp(260px,50vh,520p
 .scrim{position:fixed;inset:0;background:rgba(0,0,0,.45);display:none;align-items:flex-start;justify-content:center;padding:40px 16px;overflow-y:auto;z-index:10}
 .viewer{position:fixed;inset:0;background:rgba(39,25,28,.6);display:none;flex-direction:column;z-index:30;padding:20px}
 .viewer.open{display:flex}
+.viewer-image{display:block;max-width:100%;height:auto}
+#vOpen[hidden]{display:none}
 .v-h{display:flex;align-items:center;gap:8px;background:var(--surface);border-radius:10px 10px 0 0;padding:10px 14px;overflow-wrap:anywhere}
 .v-b{flex:1;overflow:auto;background:#f3e9eb;border-radius:0 0 10px 10px;padding:12px;display:flex;flex-direction:column;align-items:center;gap:12px}
 .pdfpage{background:#fff;box-shadow:0 2px 8px rgba(0,0,0,.15);max-width:100%;height:auto}
@@ -276,32 +276,47 @@ table.csv th{background:var(--accent-soft);position:sticky;top:0}
 .card.onbtask .bigbar i{display:block;height:100%;background:var(--ok)}
 .card.onbtask .cur{font-size:12px;color:var(--ink)}
 .card.onbtask .cur b{color:var(--accent)}
-.card.client-pinned{--pin:#0f766e;--pin-soft:#e6f6f3;border-color:var(--pin);background:var(--pin-soft)}
-.card.client-pinned::before,.card.client-pinned .kind{background:var(--pin)}
-.card.client-pinned .cur b{color:var(--pin)}
+.card.client-pinned{outline:2px solid #d3a20d;outline-offset:-2px}
 .pin-client{position:relative;z-index:1;padding:2px 7px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--muted);font-size:11px;font-weight:600;cursor:pointer}
-.pin-client:hover,.pin-client[aria-pressed="true"]{border-color:#0f766e;color:#0f5e57;background:#f4fbfa}
+.pin-client:hover,.pin-client[aria-pressed="true"]{border-color:#d3a20d;color:var(--ink);background:#fff7d6}
+.card-completed{font-size:12px;font-weight:600;color:var(--ok)}
+.card-column-age{font-size:11.5px;color:var(--muted)}
+.card-column-age.stale{color:var(--crit)}
 .pin-client:disabled{opacity:.65;cursor:wait}
 .client-flow-shortcut{position:relative;z-index:1;padding:2px 7px;border:1px solid var(--line);border-radius:4px;background:var(--surface);color:var(--accent);font-size:11px;font-weight:600;cursor:pointer}
 .client-flow-shortcut:hover{border-color:var(--accent)}
 .client-flow{grid-column:1/-1;min-width:0;border:1px solid var(--line);border-radius:9px;background:var(--surface);scroll-margin:16px}
 .client-flow>summary{padding:10px 12px;cursor:pointer;font-weight:700;color:var(--accent)}
 .client-flow-body{padding:0 12px 12px}
-.client-flow-summary{display:flex;flex-direction:column;gap:2px;padding:0 0 10px;color:var(--muted);overflow-wrap:anywhere}
-.client-flow-summary strong{color:var(--ink)}
-.client-flow-lane{display:grid;grid-template-columns:120px minmax(0,1fr);gap:10px;align-items:start;padding:8px 0;border-top:1px solid var(--line)}
-.client-flow-lane h4{font-size:12px;margin:7px 0 0}
-.client-flow-lane ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,128px),1fr));gap:6px;list-style:none;padding:0;margin:0}
-.client-flow-step{display:flex;flex-direction:column;gap:2px;width:100%;height:100%;min-width:0;padding:6px 8px;text-align:left;border:1px solid var(--line);border-left-width:3px;border-radius:6px;background:var(--col);overflow-wrap:anywhere}
-button.client-flow-step{cursor:pointer}
-button.client-flow-step:hover{border-color:var(--muted)}
-.client-flow-name{font-size:12px;font-weight:600}
-.client-flow-status{font-size:11.5px;color:var(--muted)}
-.client-flow-step.done{border-left-color:var(--ok);background:#e8f6ed}
-.client-flow-step.next,.client-flow-step.today{border-left-color:var(--accent);background:var(--accent-soft)}
-.client-flow-step.doing,.client-flow-step.waiting{border-left-color:var(--warn);background:#fff4e2}
-.client-flow-step.unlinked{border-style:dashed;background:var(--surface)}
-@media(max-width:640px){.client-flow-lane{grid-template-columns:1fr;gap:5px}.client-flow-lane h4{margin-top:0}}
+.flow-tools,.flow-legend{display:flex;gap:7px;flex-wrap:wrap;margin-bottom:8px}
+.flow-legend{font-size:12px}
+.flow-key{padding:2px 7px;border:1px solid var(--line);border-radius:4px}
+.flow-key.todo,.flow-node.todo rect{background:#fbdbe0;fill:#fbdbe0;stroke:#a61b29}
+.flow-key.doing,.flow-node.doing rect,.flow-node.today rect,.flow-node.waiting rect{background:#fff0bd;fill:#fff0bd;stroke:#8d6506}
+.flow-key.done,.flow-node.done rect{background:#dbf3e3;fill:#dbf3e3;stroke:#21734b}
+.flow-key.unlinked,.flow-node.unlinked rect{background:#f4f2f2;fill:#f4f2f2;stroke:#817478;stroke-dasharray:4 3;border-style:dashed}
+.flow-node[role=button]{cursor:pointer}
+.flow-node[role=button]:focus-visible rect{stroke-width:2}
+.flow-inline,.flow-full-view{min-width:0}
+.flow-scroll{overflow:auto;max-height:62vh;border:1px solid var(--line);border-radius:7px;background:white;overscroll-behavior:contain}
+.flow-scroll>svg{display:block;max-width:none;flex:none}
+.flow-lane{stroke:#e0d2d5;fill:#fff}
+.flow-lane.lane-1{fill:#fbf7f8}
+.flow-role{font-size:13px;font-weight:700;fill:#39232a}
+.flow-edge{fill:none;stroke:#655861;stroke-width:1.3;stroke-linejoin:round}
+.flow-edge-label{font-size:11px;font-weight:600;fill:#493943;text-anchor:middle;paint-order:stroke;stroke:#fff;stroke-width:3px}
+.flow-gateway{fill:#fff4c6;stroke:#836922}
+.flow-start{fill:#dbf3e3;stroke:#21734b}
+.flow-end{fill:#fbdbe0;stroke:#a61b29;stroke-width:2}
+.flow-node-label,.flow-node-count,.flow-plus{text-anchor:middle;fill:#432934;font-size:11px;font-weight:600}
+.flow-node-count{font-size:10px}
+.flow-plus{font-size:16px}
+.flow-extra ul{display:flex;flex-wrap:wrap;gap:7px;list-style:none;padding:0;margin:7px 0 0}
+.flow-extra:not(:empty){margin-top:10px}
+.flow-full{width:100%;max-width:none;height:100%;max-height:none;margin:0;padding:12px;border:0;background:var(--surface)}
+.flow-full[open]{display:flex;flex-direction:column}
+.flow-full-view{flex:1;min-height:0}
+.flow-full .flow-scroll{height:100%;max-height:none}
 /* seletor de tipo */
 .kind-sel{grid-column:1/-1;display:grid;grid-template-columns:1fr 1fr;gap:8px}
 .kind-opt{border:1px solid var(--line);border-radius:9px;padding:10px 12px;background:#fff;cursor:pointer;text-align:left;display:flex;flex-direction:column;gap:2px}
@@ -415,6 +430,14 @@ button.client-flow-step:hover{border-color:var(--muted)}
   <button class="chip" id="fMine" type="button" aria-pressed="false">Minhas tarefas <span class="n" id="nMine">0</span></button>
   <button class="chip late" id="fLate" type="button" aria-pressed="false"><span class="dot"></span><span id="lateLabel">Atrasadas</span> <span class="n" id="nLate">0</span></button>
   <button class="chip" id="fToday" type="button" aria-pressed="false">Vencem hoje <span class="n" id="nToday">0</span></button>
+  <select id="fPeriod" aria-label="Período">
+    <option value="">Período: todos</option>
+    <option value="doneToday">Concluído hoje</option>
+    <option value="doneYesterday">Concluído ontem</option>
+    <option value="plannedYesterday">Planejado ontem (para hoje)</option>
+    <option value="plannedYesterdayDoneToday">Planejado ontem e concluído hoje</option>
+    <option value="plannedToday">Planejado para hoje</option>
+  </select>
   <button class="btn small" id="fClear" type="button" hidden>Limpar</button>
   <span class="spacer"></span>
   <span class="status" id="status">Conectando…</span>
@@ -433,7 +456,7 @@ button.client-flow-step:hover{border-color:var(--muted)}
 </main>
 
 <div class="viewer" id="viewer" role="dialog" aria-modal="true" aria-labelledby="vName">
-  <div class="v-h"><b id="vName"></b><span class="spacer"></span><button class="btn small" id="vDl" type="button">Baixar</button><button class="btn small" id="vClose" type="button">Fechar</button></div>
+  <div class="v-h"><b id="vName"></b><span class="spacer"></span><a class="btn small" id="vOpen" target="_blank" rel="noopener" hidden>Abrir em nova aba</a><button class="btn small" id="vDl" type="button">Baixar</button><button class="btn small" id="vClose" type="button">Fechar</button></div>
   <div class="v-b" id="vBody"></div>
 </div>
 <div class="scrim" id="scrim" role="dialog" aria-modal="true" aria-labelledby="mTitle">

@@ -265,47 +265,72 @@ function buildMaes(){
 function maeStatus(m){
   const n=m.itens.length, dn=m.itens.filter(i=>i.done).length, td=todayStr();
   if(n&&dn===n) return "done";
-  if(m.fase==="hoje"||(m.hoje&&!m.fase)||m.prazo===td) return "today";
+  if(m.fase==="hoje"||(m.hoje&&!m.fase)) return "today";
   if(m.fase==="aguardando") return "waiting";
-  if(m.fase==="andamento"||dn>0) return "doing";
+  if(m.fase==="andamento") return "doing";
+  if(m.prazo===td) return "today";
+  if(dn>0) return "doing";
   return "todo";
 }
 const ST_LABEL={today:"Hoje",doing:"Em andamento",waiting:"Aguardando terceiros",done:"Concluída",todo:"A fazer"};
-const clientFlow=[
-  ["Head",[
-    ["Configurar grupo e adicionar membros",/^CONFIGURAR GRUPO/],
-    ["Agendar reunião com o cliente",/^AGENDAR REUNIAO/],
-    ["Apresentar a GREAT ao cliente",/^APRESENTAR REUNIAO|^APRESENTAR GREAT/],
-    ["Planejar campanha",/^PLANEJAR CAMPANHA/],
-    ["Apresentar campanha",/^APRESENTAR CAMPANHA/],
-    ["Validar campanha",/^(VALIDAR|APROVAR) CAMPANHA/]
-  ]],
-  ["Gestor",[
-    ["Estabelecer conexão",/^ESTABELECER CONEXAO|^CONECTAR (INSTAGRAM|FACEBOOK)/],
-    ["Estruturar o perfil",/^ESTRUTURAR (O )?PERFIL/],
-    ["Montar campanha",/^MONTAR CAMPANHA/],
-    ["Subir campanha",/^(SUBIR|PUBLICAR) CAMPANHA/]
-  ]],
-  ["Designer",[
-    ["Produzir conteúdos",/^PRODUZIR CONTEUDO/],
-    ["Validar conteúdo",/^(VALIDAR|APROVAR) CONTEUDO/]
-  ]],
-  ["Roteirista / editor de vídeo",[
-    ["Produzir roteiro",/^PRODUZIR ROTEIRO/],
-    ["Validar roteiro",/^(VALIDAR|APROVAR) ROTEIRO/],
-    ["Editar ou gravar vídeo",/^(EDITAR|GRAVAR).*VIDEO|^EDITAR\s*\/\s*GRAVAR/],
-    ["Validar vídeo",/^(VALIDAR|APROVAR) VIDEO/]
-  ]],
-  ["Monitor de atendimento",[
-    ["Criar grupo de atendimento",/^CRIAR GRUPO DE ATENDIMENTO/],
-    ["Enviar formulário ao cliente",/^ENVIAR FORMULARIO/],
-    ["Enviar script de atendimento",/^ENVIAR SCRIPT/],
-    ["Subir no Trello",/^SUBIR (NO|PARA O) TRELLO/],
-    ["Fazer conexão com atendimento",/^FAZER CONEXAO( COM ATENDIMENTO)?$/]
-  ]],
-  ["Atendente",[
-    ["Iniciar atendimento",/^INICIAR (O )?ATENDIMENTO/]
-  ]]
+const FLOW_LANES=["Head","Gestor","Designer","Roteirista / Editor","Monitor de atendimento","Atendente"];
+const FLOW_WIDTH=1580, FLOW_HEIGHT=660;
+const FLOW_NODES=[
+  ["start",103,77,["Início"],"start"],
+  ["setup",191,77,["Configurar grupo e","adicionar membros"],/^CONFIGURAR GRUPO/],
+  ["fork1",273,77,[],"parallel"],
+  ["reuniao",378,77,["Agendar reunião","com o cliente"],/^AGENDAR REUNIAO/],
+  ["great",525,77,["Apresentar a GREAT","ao cliente"],/^APRESENTAR (REUNIAO|GREAT)/],
+  ["conexaoOk",626,77,["Conexão ok?"],"decision"],
+  ["planejar",767,77,["Planejar campanha"],/^PLANEJAR CAMPANHA/],
+  ["fork2",865,77,[],"parallel"],
+  ["apresentar",1245,77,["Apresentar","campanha"],/^APRESENTAR CAMPANHA/],
+  ["campanhaOk",1435,77,["Campanha ok?"],"decision"],
+  ["conectar",626,187,["Estabelecer conexão"],/^ESTABELECER CONEXAO/],
+  ["perfil",767,187,["Estruturar o perfil"],/^ESTRUTURAR/],
+  ["montar",1095,187,["Montar campanha"],/^MONTAR CAMPANHA/],
+  ["subir",1435,187,["Subir campanha"],/^(SUBIR|PUBLICAR) CAMPANHA/],
+  ["conteudo",950,297,["Produzir conteúdos"],/^PRODUZIR CONTEUDO/],
+  ["conteudoOk",1095,297,["Conteúdo validado","pelo Head e cliente?"],"decision"],
+  ["roteiro",865,407,["Produzir roteiro","para vídeo"],/^PRODUZIR ROTEIRO/],
+  ["roteiroOk",1000,407,["Roteiro validado","pelo Head e cliente?"],"decision"],
+  ["video",1135,407,["Editar ou gravar","vídeo"],/^(EDITAR|GRAVAR)/],
+  ["videoOk",1290,407,["Vídeo validado","pelo Head e cliente?"],"decision"],
+  ["grupo",273,517,["Criar grupo de","atendimento"],/^CRIAR GRUPO/],
+  ["form",420,517,["Enviar formulário","ao cliente"],/^ENVIAR FORMULARIO/],
+  ["script",570,517,["Enviar script de","atendimento"],/^ENVIAR SCRIPT/],
+  ["trello",806,517,["Subir no Trello"],/TRELLO/],
+  ["atConexao",965,517,["Fazer conexão com","atendimento"],/^FAZER CONEXAO/],
+  ["atender",1435,627,["Iniciar atendimento"],/^INICIAR (O )?ATENDIMENTO/],
+  ["end",1545,627,["Fim"],"end"]
+];
+// Multipontos mantêm as setas paralelas e os retornos afastados das caixas.
+const FLOW_EDGES=[
+  ["start","setup"],["setup","fork1"],["fork1","reuniao"],["reuniao","great"],["great","conexaoOk"],
+  ["conexaoOk","planejar",{label:["Sim",691,68]}],
+  ["conexaoOk","conectar",{from:"bottom",to:"top",label:["Não",638,137]}],
+  ["conectar","perfil"],["perfil","planejar",{from:"top",to:"bottom"}],["planejar","fork2"],
+  ["fork1","grupo",{from:"bottom",to:"top"}],
+  ["grupo","form"],["form","script"],["script","trello"],["trello","atConexao"],
+  ["fork2","montar",{from:"top",to:"top",via:[[865,35],[1078,35],[1078,151],[1095,151]]}],
+  ["fork2","conteudo",{via:[[950,77]],to:"top"}],
+  ["fork2","roteiro",{from:"bottom",to:"top"}],
+  ["conteudo","conteudoOk"],
+  ["conteudoOk","conteudo",{from:"top",to:"top",via:[[1095,252],[950,252]],label:["Não",1020,245]}],
+  ["conteudoOk","montar",{via:[[1180,297],[1180,187]],to:"right",label:["Sim",1193,242]}],
+  ["montar","apresentar",{from:"right",to:"left",via:[[1171,187],[1171,77]]}],
+  ["apresentar","campanhaOk"],
+  ["campanhaOk","montar",{from:"top",to:"top",via:[[1435,31],[1120,31],[1120,149],[1095,149]],label:["Não",1250,23]}],
+  ["campanhaOk","subir",{from:"bottom",to:"top",label:["Sim",1448,137]}],
+  ["roteiro","roteiroOk"],
+  ["roteiroOk","roteiro",{from:"top",to:"top",via:[[1000,368],[865,368]],label:["Não",925,360]}],
+  ["roteiroOk","video",{label:["Sim",1058,397]}],
+  ["video","videoOk"],
+  ["videoOk","video",{from:"top",to:"top",via:[[1290,368],[1135,368]],label:["Não",1207,360]}],
+  ["videoOk","subir",{from:"right",to:"bottom",via:[[1435,407]],label:["Sim",1357,397]}],
+  ["subir","atender",{from:"right",to:"top",via:[[1518,187],[1518,582],[1435,582]]}],
+  ["atConexao","atender",{from:"bottom",to:"left",via:[[965,627]]}],
+  ["atender","end"]
 ];
 function onbStats(t){
   const maes=t.maes||[]; let total=0,done=0,maesOk=0;
@@ -377,19 +402,20 @@ function isStale(t){ return isOnb(t)&&t.status!=="entregue"&&daysIn(t)>STALE_DAY
 function pendentes(t){ return (t.checklist||[]).filter(c=>!c.done); }
 
 let DB=null, canWrite=false, organizationReady=false, memberPhotosReady=false, allTeam=[];
+let attachmentImagesReady=false;
 let taskEpoch=0;
 let MODE="loading"; // loading | ok | offline
 let tasks=[]; let team=[];
 let view="all";
 const ME_NAME="Visitante";
-const F={q:"",resp:"",prio:"",mine:false,late:false,today:false,time:"",pac:"",onbOnly:false,cli:"",stale:""};
+const F={q:"",resp:"",prio:"",mine:false,late:false,today:false,time:"",pac:"",onbOnly:false,cli:"",stale:"",period:""};
 const F_KEY="great-op-v2-filtros";
 try{ const sv=JSON.parse(localStorage.getItem(F_KEY)||"null"); if(sv&&typeof sv==="object") Object.keys(F).forEach(k=>{ if(k in sv&&typeof sv[k]===typeof F[k]) F[k]=sv[k]; }); }catch(e){}
 function saveF(){ try{ localStorage.setItem(F_KEY,JSON.stringify(F)); }catch(e){} }
 function clienteOf(t){ return (t.cliente||(isOnb(t)?t.title:"")||"").replace(/\s+/g," ").trim(); }
 function cliKey(x){ return norm(x).replace(/[^A-Z0-9]/g,""); }
 function staleDays(t){ const d=new Date(t.updatedAt||t.createdAt||Date.now()); return Math.floor((Date.now()-d.getTime())/864e5); }
-function activeFilters(){ return ["q","resp","prio","cli","stale","time","pac"].filter(k=>F[k]).length+["mine","late","today","onbOnly"].filter(k=>F[k]).length; }
+function activeFilters(){ return ["q","resp","prio","cli","stale","time","pac","period"].filter(k=>F[k]).length+["mine","late","today","onbOnly"].filter(k=>F[k]).length; }
 let draft=null, draftIsNew=false, saveTimer=null, draftBase=null;
 const pendingFiles=new Map();
 let showOlder=false;
@@ -409,7 +435,47 @@ function h(tag,attrs,...kids){
   return el;
 }
 function ls(k,v){try{ if(v===undefined) return localStorage.getItem(k); localStorage.setItem(k,v);}catch(e){return null}}
-function todayStr(){ return new Intl.DateTimeFormat("sv-SE",{timeZone:"America/Sao_Paulo"}).format(new Date()); }
+const saoPaulo="America/Sao_Paulo";
+const dayFormat=new Intl.DateTimeFormat("sv-SE",{timeZone:saoPaulo});
+const hourFormat=new Intl.DateTimeFormat("pt-BR",{timeZone:saoPaulo,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
+const dayKey=value=>{
+  const stamp=Date.parse(value);
+  return Number.isFinite(stamp)?dayFormat.format(stamp):"";
+};
+function todayStr(){ return dayFormat.format(new Date()); }
+function dayDistance(from,to){ return Math.round((Date.parse(to)-Date.parse(from))/864e5); }
+function dayLabel(value){
+  const key=dayKey(value), age=dayDistance(key,todayStr());
+  return {age,label:age===0?"hoje":age===1?"ontem":key.slice(8)+"/"+key.slice(5,7)};
+}
+function exactTime(value){
+  return new Date(value).toLocaleString("pt-BR",{timeZone:saoPaulo,dateStyle:"short",timeStyle:"short"});
+}
+function completionMark(task,masculine=false,total){
+  if(!FINAL_IDS.includes(task.status)||!dayKey(task.doneAt)) return null;
+  const {label}=dayLabel(task.doneAt);
+  return h("div",{class:"card-completed",title:exactTime(task.doneAt)},
+    "✓ "+(masculine?"Concluído":"Concluída")+" "+label+" às "+hourFormat.format(new Date(task.doneAt))+
+    (total===undefined?"":" · "+total+(total===1?" etapa":" etapas")));
+}
+function columnAge(task,column){
+  const since=task.colDesde||task.createdAt;
+  if(!dayKey(since)) return null;
+  const {age,label}=dayLabel(since);
+  return h("div",{class:"card-column-age"+(age>=3?" stale":""),title:exactTime(since)},
+    "Em “"+column.name.toUpperCase()+"” desde "+label+(age>0?" ("+age+(age===1?" dia)":" dias)"):""));
+}
+function passesPeriod(task){
+  if(!F.period) return true;
+  const today=todayStr(), planned=dayKey(task.hojeAt), done=dayKey(task.doneAt);
+  const plannedYesterday=dayDistance(planned,today)===1;
+  const isToday=task.etapaSt==="today"||(!isOnb(task)&&task.status===etapaCols().today);
+  if(F.period==="doneToday") return done===today;
+  if(F.period==="doneYesterday") return dayDistance(done,today)===1;
+  if(F.period==="plannedYesterdayDoneToday") return plannedYesterday&&done===today;
+  if(F.period==="plannedYesterday") return plannedYesterday;
+  return isToday||planned===today||task.prazo===today;
+}
 function fmtDate(s){ if(!s) return ""; const [y,m,d]=s.split("-"); return d+"/"+m+(y!==String(new Date().getFullYear())?"/"+y.slice(2):""); }
 function nowHM(){ const d=new Date(); return new Intl.DateTimeFormat("pt-BR",{timeZone:"America/Sao_Paulo",hour:"2-digit",minute:"2-digit",hourCycle:"h23"}).format(d); }
 function dueState(t){ if(isOnb(t)) return isStale(t)?"late":"";
@@ -447,6 +513,7 @@ function inView(t,sector=view){ return !hiddenFuture(t)&&(sector==="all"||t.seto
 function hiddenFuture(t){ return !!(t.visivelEm&&t.visivelEm>todayStr()); }
 function passes(t){
   if(!inView(t)) return false;
+  if(!passesPeriod(t)) return false;
   if(F.cli&&cliKey(clienteOf(t))!==F.cli) return false;
   if(F.stale&&(FINAL_IDS.includes(t.status)||staleDays(t)<Number(F.stale))) return false;
   if(F.q){ const q=F.q.toLowerCase(); if(!((t.title||"")+" "+(t.cliente||"")+" "+(t.desc||"")).toLowerCase().includes(q)) return false; }
@@ -469,6 +536,8 @@ function sortColumn(items,status,onb){
   return items.sort((a,b)=>{
     const pinnedOrder=Number(isClientPinned(b))-Number(isClientPinned(a));
     if(pinnedOrder) return pinnedOrder;
+    const stageOrder=Number(Boolean(a.virtual))-Number(Boolean(b.virtual));
+    if(stageOrder) return stageOrder;
     if(a.ordem!==b.ordem) return (a.ordem??0)-(b.ordem??0);
     if(!onb) return sortTasks(a,b);
     if(status==="entregue") return (b.doneAt||"").localeCompare(a.doneAt||"");
@@ -520,7 +589,7 @@ function renderFilters(){
   tasks.forEach(t=>{ const c=clienteOf(t); if(c&&!/^CLIENTE\s*\d+$/i.test(c)){ const k=cliKey(c); if(k&&!seen.has(k)) seen.set(k,c); } });
   fc.replaceChildren(h("option",{value:""},"Todos os clientes"),...[...seen.entries()].sort((a,b)=>a[1].localeCompare(b[1],"pt-BR")).map(([k,c])=>h("option",{value:k},c)));
   if(MODE==="ok"&&F.cli&&!seen.has(F.cli)) F.cli=""; fc.value=F.cli;
-  $("#fStale").value=F.stale; $("#fPrio").value=F.prio; if($("#q").value!==F.q) $("#q").value=F.q;
+  $("#fStale").value=F.stale; $("#fPeriod").value=F.period; $("#fPrio").value=F.prio; if($("#q").value!==F.q) $("#q").value=F.q;
   const n=activeFilters(), cl=$("#fClear"); cl.hidden=!n; cl.textContent="Limpar ("+n+(n===1?" filtro)":" filtros)");
   if(MODE==="ok") saveF();
   const sel=$("#fResp"), cur=F.resp; sel.replaceChildren(h("option",{value:""},"Todos os responsáveis"),h("option",{value:"__none"},"Sem responsável"));
@@ -586,7 +655,7 @@ function clientPinButton(task){
         button.disabled=false;
         reportError("Falha ao atualizar a fixação do cliente.",error);
       }
-    }},pinned?"Desafixar":"Fixar");
+    }},"📌");
   return button;
 }
 function wireCard(el,t){
@@ -648,13 +717,14 @@ function onbTaskCardEl(t){
   const fin=t.status==="done";
   const quem=s.atual&&(s.atual.resp?[s.atual.resp]:[...new Set(s.atual.itens.filter(i=>!i.done).map(i=>i.resp).filter(Boolean))]);
   const el=h("article",{class:"card onbtask"+(isClientPinned(t)?" client-pinned":"")+(fin?" done":"")+(ds==="late"?" late":""),"data-id":t.id,draggable:canWrite?"true":"false"},
-    h("div",{class:"meta"},h("span",{class:"kind"},"ONBOARDING"),
+    h("div",{class:"meta"},h("span",{class:"kind"},"MÃE · ONBOARDING"),
       clientPinButton(t),
       h("button",{class:"client-flow-shortcut",type:"button","aria-label":"Ver fluxo de "+nome,
         onclick:()=>openTask(t.id,null,true)},"Ver fluxo"),
       (t.prio==="urgente"||t.prio==="alta")&&h("span",{class:"tag",style:"color:"+p.c},p.n),
       s.lateMaes.length>0&&h("span",{class:"tag stale"},s.lateMaes.length===1?"Etapa atrasada":s.lateMaes.length+" etapas atrasadas")),
     h("div",{class:"title"},nome),
+    completionMark(t,true,s.nMaes),
     t.cliente&&t.title&&t.title!==t.cliente&&h("div",{class:"client"},t.title),
     h("div",{class:"bigbar",title:pct+"% concluído"},h("i",{style:"width:"+pct+"%"})),
     h("div",{class:"cur"},s.atual?["Etapa atual: ",h("b",null,s.atual.t),s.atual.prazo?" · até "+fmtDate(s.atual.prazo):""]:"Todas as etapas concluídas"),
@@ -717,6 +787,7 @@ function renderBoard(){
   renderOnbStrip(list);
   emptySector.hidden=view==="all"||list.length>0||!tasks.some(t=>inView(t,"all")&&!inView(t));
   const vcards=view==="all"?etapaCards().filter(v=>{
+    if(!passesPeriod(v)) return false;
     if(F.q){ const q=F.q.toLowerCase(); if(!(v.title+" "+v.cliente).toLowerCase().includes(q)) return false; }
     if(F.resp==="__none"){ if(v.resps.length) return false; } else if(F.resp&&!v.resps.includes(F.resp)) return false;
     if(F.prio&&v.prio!==F.prio) return false;
@@ -746,23 +817,29 @@ function etapaCols(){
 }
 function etapaCards(){
   const map=etapaCols(), out=[];
-  tasks.filter(t=>isOnbTask(t)&&!hiddenFuture(t)).forEach(t=>(t.maes||[]).forEach((m,mi)=>{
-    const st=maeStatus(m); if(st==="todo") return;
+  tasks.filter(t=>isOnbTask(t)&&!hiddenFuture(t)).forEach(t=>{
+    const complete=onbStats(t).complete;
+    (t.maes||[]).forEach((m,mi)=>{
+    const st=maeStatus(m); if(st==="todo"||(st==="done"&&complete)) return;
     const n=m.itens.length, dn=m.itens.filter(i=>i.done).length;
-    const resps=[...new Set([m.resp,...m.itens.filter(i=>!i.done||st==="done").map(i=>i.resp)].filter(Boolean))];
+    const resps=[...new Set([...respsOf(t),m.resp,...m.itens.map(i=>i.resp)].filter(Boolean))];
+    const checkTimes=m.itens.filter(i=>i.done&&i.at).map(i=>i.at).sort();
+    const doneAt=st==="done"?(m.doneAt||checkTimes.at(-1)):undefined;
     out.push({virtual:true,id:"v:"+t.id+":"+m.id,parentId:t.id,maeId:m.id,etapaSt:st,ordem:null,
       title:(mi+1)+". "+m.t,cliente:t.cliente||t.title,desc:"",setor:ONBTASK_SETOR,prio:t.prio,status:map[st],
-      prazo:st==="done"?"":(m.prazo||""),resps:resps.length?resps:respsOf(t),checklist:[],n,dn,
-      doneAt:st==="done"?(m.doneAt||t.updatedAt||t.createdAt||""):undefined});
-  }));
+      prazo:m.prazo||"",resps,checklist:[],n,dn,hojeAt:m.hojeAt,doneAt,
+      colDesde:doneAt||m.faseDesde||(st==="doing"?checkTimes[0]:undefined)||t.createdAt});
+    });
+  });
   return out;
 }
 function etapaCardEl(v){
   const ds=dueState(v), pct=v.n?Math.round(v.dn/v.n*100):0;
   const el=h("article",{class:"card etapa"+(v.etapaSt==="done"?" done":"")+(ds==="late"?" late":""),"data-id":v.id,draggable:canWrite?"true":"false"},
-    h("div",{class:"meta"},h("span",{class:"kind"},"ETAPA DE ONBOARDING"),h("span",{class:"mst "+v.etapaSt},ST_LABEL[v.etapaSt])),
+    h("div",{class:"meta"},h("span",{class:"kind"},"FILHO · ETAPA"),h("span",{class:"mst "+v.etapaSt},ST_LABEL[v.etapaSt])),
     h("div",{class:"client"},v.cliente),
     h("div",{class:"title"},v.title),
+    completionMark(v),
     h("div",{class:"foot"},h("div",{class:"l"},
       h("span",{style:"display:flex;align-items:center;gap:5px"},h("span",{class:"progress"},h("i",{style:"width:"+pct+"%"})),v.dn+"/"+v.n),
       v.prazo&&h("span",{class:"due "+ds},(ds==="late"?"Atrasada · ":ds==="today"?"Hoje · ":"Até ")+fmtDate(v.prazo)))),
@@ -790,8 +867,17 @@ function moveEtapa(vid,colId){
     else if(colId===map.doing){ m.fase="andamento"; log("moveu a etapa “"+m.t+"” para Em andamento"); }
     else { m.fase=null; log("tirou a etapa “"+m.t+"” de Hoje/Em andamento"); }
   }
+  stampStagePhase(m,now);
   autoStatus(n); n.updatedAt=now;
   void persist(n,prior).then(ok=>{ if(ok) showUndo("Etapa “"+m.t+"” atualizada.",()=>{ const cur=tasks.find(x=>x.id===pid); if(cur) void persist(prior,n); }); });
+}
+function stampStagePhase(stage,now=new Date().toISOString()){
+  stage.faseDesde=stage.fase?now:null;
+  if(stage.fase==="hoje") stage.hojeAt=now;
+}
+function stampCardColumn(task,now=new Date().toISOString()){
+  task.colDesde=now;
+  if(!isOnb(task)&&task.status===etapaCols().today) task.hojeAt=now;
 }
 function renderOnbStrip(list){
   const el=$("#onbStrip"); el.replaceChildren();
@@ -815,7 +901,21 @@ function renderColumns(board,list,sector){
 
     const recent = new Date(Date.now()-30*864e5).toISOString();
     const shown = FINAL_IDS.includes(c.id) && !showOlder ? items.filter(t=>isClientPinned(t)||!t.doneAt||t.doneAt>=recent) : items;
-    shown.forEach(t=>body.append(cardEl(t)));
+    shown.forEach(t=>{
+      const card=cardEl(t);
+      if(!t.virtual&&!isOnbTask(t)){
+        const completion=completionMark(t);
+        if(completion) card.append(completion);
+      }
+      const age=columnAge(t,c);
+      if(age) card.append(age);
+      body.append(card);
+    });
+    const etapas=items.filter(t=>t.virtual).length;
+    const maes=items.filter(t=>!t.virtual&&(isOnbTask(t)||isOnb(t))).length;
+    const regular=items.length-etapas-maes;
+    const countText=regular+(etapas?" +"+etapas+(etapas===1?" etapa":" etapas"):"")+
+      (maes?" · "+maes+(maes===1?" mãe":" mães"):"");
     if(shown.length<items.length) body.append(h("button",{class:"add-inline",type:"button",onclick:()=>{showOlder=true;renderBoard();}},"Ver mais antigos"));
     if(!items.length) body.append(h("div",{class:"empty"},c.id==="done"?"Nada concluído ainda.":c.id==="entregue"?"Nenhum cliente entregue ainda.":onb?"Nenhum cliente nesta etapa.":"Nenhuma tarefa aqui."));
     if(canWrite&&c.id!=="done"&&c.id!=="entregue") body.append(h("button",{class:"add-inline",type:"button",onclick:()=>newTask(c.id,sector)},onb?"+ Novo cliente":"+ Adicionar tarefa"));
@@ -824,7 +924,7 @@ function renderColumns(board,list,sector){
       if(!armed){ armed=true; del.textContent=items.length?"Excluir? cards vão para "+cols.find(x=>x.id!==c.id).name:"Excluir?"; del.classList.add("armed"); setTimeout(()=>{ armed=false; if(del.isConnected){ del.textContent="✕"; del.classList.remove("armed"); } },4000); return; }
       deleteCol(sector,c.id); }},"✕");
     const col=h("section",{class:"col","aria-label":c.name,"data-col":c.id},
-      h("div",{class:"col-h"},h("h2",null,canWrite?h("button",{class:"col-name",type:"button",title:"Clique para renomear",onclick:()=>startRename(sector,c.id)},c.name):c.name),h("span",{class:"col-r"},h("span",{class:"n"},items.length),del)),body);
+      h("div",{class:"col-h"},h("h2",null,canWrite?h("button",{class:"col-name",type:"button",title:"Clique para renomear",onclick:()=>startRename(sector,c.id)},c.name):c.name),h("span",{class:"col-r"},h("span",{class:"n"},countText),del)),body);
     col.addEventListener("dragover",e=>{
       if(!canWrite||!e.dataTransfer.types.includes("text/plain")) return;
       e.preventDefault(); clearCardDropMarks(); col.classList.add("over");
@@ -910,6 +1010,7 @@ function moveTask(id,status,force,after){
   const valid=colsFor(isOnb(t)?"onb":"all").some(c=>c.id===status); if(!valid) return;
   if(isOnb(t)&&status==="entregue"&&!force&&pendentes(t).length){ confirmEntrega(t,()=>moveTask(id,status,true,after)); return; }
   const n={...t,status,ordem:null,updatedAt:new Date().toISOString()};
+  stampCardColumn(n,n.updatedAt);
   if(isOnb(t)){
     n.etapaDesde=n.updatedAt;
     if(status==="entregue") n.doneAt=n.etapaDesde; else delete n.doneAt;
@@ -978,7 +1079,7 @@ function makeCopy(source,suffix){
   const c=clone(source);
   c.copyFrom=source.id; c.id=uid(); c.title=(c.title||"").slice(0,500-suffix.length)+suffix;
   if(c.status==="done") c.status=COLS[0].id;
-  for(const key of ["doneAt","updatedAt","proxGerada","visivelEm","ordem","repetirDias","serieId","instancia","autoHoje","fixado"]) delete c[key];
+  for(const key of ["doneAt","updatedAt","proxGerada","visivelEm","ordem","repetirDias","serieId","instancia","autoHoje","fixado","hojeAt","colDesde"]) delete c[key];
   c.checklist=(c.checklist||[]).map(x=>Object.assign({t:x.t,done:false},x.etapa?{etapa:x.etapa}:{}));
   if(isOnb(c)){ c.status=ONB_COLS[0].id; c.etapaDesde=new Date().toISOString(); }
   if(isOnbTask(c)){
@@ -1007,6 +1108,7 @@ async function duplicate(amount){
 }
 function fmtSize(b){ return b>=1048576?(b/1048576).toFixed(1).replace(".",",")+" MB":Math.max(1,Math.round(b/1024))+" KB"; }
 function kindOf(a){ return a.tipo||(/\.csv$/i.test(a.name||"")?"csv":"pdf"); }
+const imageTypes={jpg:"image/jpeg",png:"image/png",webp:"image/webp",gif:"image/gif"};
 async function toUtf8(f){
   const buf=await f.arrayBuffer();
   try{ return new TextDecoder("utf-8",{fatal:true}).decode(buf); }
@@ -1056,8 +1158,23 @@ function parseCsv(txt){
   if(cell!==""||row.length){ row.push(cell); rows.push(row); }
   return rows.filter(r=>r.some(c=>c.trim()!==""));
 }
-function closeViewer(){ $("#viewer").classList.remove("open"); $("#vBody").replaceChildren(); }
+let viewerEpoch=0, viewerUrl=null;
+function closeViewer(){
+  viewerEpoch++;
+  if(viewerUrl){
+    const oldUrl=viewerUrl;
+    setTimeout(()=>URL.revokeObjectURL(oldUrl),30000);
+    viewerUrl=null;
+  }
+  const open=$("#vOpen");
+  open.hidden=true;
+  open.removeAttribute("href");
+  $("#viewer").classList.remove("open");
+  $("#vBody").replaceChildren();
+}
 async function openViewer(a){
+  closeViewer();
+  const epoch=viewerEpoch;
   const v=$("#viewer"), body=$("#vBody");
   $("#vName").textContent=a.name||"arquivo";
   const dl=$("#vDl"); dl.onclick=(e)=>downloadAnx(a,e.currentTarget);
@@ -1065,27 +1182,39 @@ async function openViewer(a){
   v.classList.add("open");
   try{
     const blob=await fetchAsset(a);
-    if(kindOf(a)==="csv"){
+    if(epoch!==viewerEpoch) return;
+    const kind=kindOf(a);
+    const mime=imageTypes[kind]??(kind==="csv"?"text/csv":"application/pdf");
+    viewerUrl=URL.createObjectURL(blob.slice(0,blob.size,mime));
+    const open=$("#vOpen");
+    open.href=viewerUrl; open.hidden=false;
+    if(Object.hasOwn(imageTypes,kind)){
+      body.replaceChildren(h("img",{src:viewerUrl,alt:a.name||"Imagem anexada",class:"viewer-image"}));
+    }else if(kind==="csv"){
       const rows=parseCsv(await blob.text()); const max=1000;
+      if(epoch!==viewerEpoch) return;
       const tbl=h("table",{class:"csv"});
       rows.slice(0,max).forEach((r,i)=>{ const tr=h("tr"); r.forEach(c=>tr.append(h(i===0?"th":"td",null,c))); tbl.append(tr); });
       body.replaceChildren(h("div",{class:"hint",style:"padding:8px 4px"},rows.length+" linhas"+(rows.length>max?" (mostrando as primeiras "+max+")":"")),h("div",{class:"tblwrap"},tbl));
     }else{
       const lib=await ensurePdfJs();
       const pdf=await lib.getDocument({data:new Uint8Array(await blob.arrayBuffer()),isEvalSupported:false}).promise;
+      if(epoch!==viewerEpoch){ void pdf.destroy(); return; }
       body.replaceChildren(h("div",{class:"hint",style:"padding:8px 4px"},pdf.numPages+(pdf.numPages>1?" páginas":" página")));
       const w=Math.min(body.clientWidth-24,900);
       for(let p=1;p<=pdf.numPages;p++){
-        if(!$("#viewer").classList.contains("open")) break;
+        if(epoch!==viewerEpoch) break;
         const page=await pdf.getPage(p); const vp0=page.getViewport({scale:1});
+        if(epoch!==viewerEpoch) break;
         const scale=(w/vp0.width)*(window.devicePixelRatio||1); const vp=page.getViewport({scale});
         const c=document.createElement("canvas"); c.width=vp.width; c.height=vp.height; c.style.width=w+"px"; c.className="pdfpage";
         body.append(c);
         await page.render({canvasContext:c.getContext("2d"),viewport:vp}).promise;
       }
+      void pdf.destroy();
     }
   }catch(e){
-    body.replaceChildren(h("div",{class:"hint",style:"padding:20px"},"Não foi possível abrir este arquivo aqui. "+"Tente o botão Baixar."));
+    if(epoch===viewerEpoch) body.replaceChildren(h("div",{class:"hint",style:"padding:20px"},"Não foi possível visualizar o arquivo. Use Baixar ou Abrir em nova aba quando disponível."));
   }
 }
 
@@ -1104,8 +1233,8 @@ function autoStatus(d){
   (d.maes||[]).forEach(m=>{ const full=m.itens.length&&m.itens.every(i=>i.done);
     if(full){ if(!m.doneAt) m.doneAt=new Date().toISOString(); m.fase=null; m.hoje=null; } else if(m.doneAt) delete m.doneAt; });
   const s=onbStats(d);
-  if(s.complete&&d.status!=="done"){ d.status="done"; d.doneAt=new Date().toISOString(); banner("Onboarding de "+(d.cliente||d.title)+" concluído e movido para "+(COLS.find(c=>c.id==="done")||{name:"Concluído"}).name+"."); }
-  else if(!s.complete&&d.status==="done"){ d.status=COLS[0].id; delete d.doneAt; }
+  if(s.complete&&d.status!=="done"){ d.status="done"; d.doneAt=new Date().toISOString(); stampCardColumn(d,d.doneAt); banner("Onboarding de "+(d.cliente||d.title)+" concluído e movido para "+(COLS.find(c=>c.id==="done")||{name:"Concluído"}).name+"."); }
+  else if(!s.complete&&d.status==="done"){ d.status=COLS[0].id; stampCardColumn(d); delete d.doneAt; }
 
 }
 
@@ -1144,36 +1273,143 @@ function notifyText(){
     (isOnb(draft)?"Etapa: ":"Status: ")+st+"\n\nAbra o quadro para ver os detalhes.";
 }
 
-function renderClientFlow(container,task,goToStage){
-  const stages=task.maes??[], stats=onbStats(task), used=new Set();
-  const active=stages.filter(stage=>["today","doing","waiting"].includes(maeStatus(stage)));
-  const next=active.length===0?stats.atual:null;
-  const lanes=clientFlow.map(([role,steps])=>[role,steps.map(([label,pattern])=>{
-    const stage=stages.find(item=>!used.has(item.id)&&pattern.test(norm(maeBase(item.t))));
-    if(stage) used.add(stage.id);
-    return {label,stage};
-  })]);
-  const other=stages.filter(stage=>!used.has(stage.id));
-  if(other.length) lanes.push(["Outras etapas",other.map(stage=>({label:stage.t,stage}))]);
-  const progress=h("strong",null,stats.maesOk+" de "+stats.nMaes+" etapas concluídas");
-  const summary=active.length
-    ? active.map(stage=>stage.t+" ("+ST_LABEL[maeStatus(stage)]+")").join(" · ")
-    : next?"Próxima etapa: "+next.t:stats.complete?"Fluxo concluído":"Nenhuma etapa em andamento";
-  container.replaceChildren(h("div",{class:"client-flow-summary"},progress,h("span",null,summary)),
-    ...lanes.map(([role,steps])=>h("section",{class:"client-flow-lane","aria-label":role},
-      h("h4",null,role),
-      h("ul",null,steps.map(({label,stage})=>{
-        const status=stage?maeStatus(stage):"unlinked";
-        const nextStage=stage&&stage.id===next?.id;
-        const state=nextStage?"Próxima":ST_LABEL[status]??"Sem vínculo";
-        const name=h("span",{class:"client-flow-name"},label);
-        const caption=h("span",{class:"client-flow-status"},state,
-          stage?.itens.length?" · "+stage.itens.filter(item=>item.done).length+"/"+stage.itens.length:null);
-        return h("li",null,stage
-          ? h("button",{class:"client-flow-step "+(nextStage?"next":status),type:"button",
-              onclick:()=>goToStage(stage.id)},name,caption)
-          : h("div",{class:"client-flow-step unlinked"},name,caption));
-      })))));
+function flowSvg(tag,attributes={},text){
+  const node=document.createElementNS("http://www.w3.org/2000/svg",tag);
+  for(const [key,value] of Object.entries(attributes)) node.setAttribute(key,value);
+  if(text!==undefined) node.textContent=text;
+  return node;
+}
+function flowAnchor([,x,y,,kind],side){
+  const halfWidth=kind instanceof RegExp?59:kind==="start"||kind==="end"?10:16;
+  const halfHeight=kind instanceof RegExp?22:halfWidth;
+  return {left:[x-halfWidth,y],right:[x+halfWidth,y],top:[x,y-halfHeight],bottom:[x,y+halfHeight]}[side];
+}
+function renderFlow(svg,stages,goToStage){
+  const nodes=new Map(FLOW_NODES.map(node=>[node[0],node]));
+  const used=new Set();
+  const arrowId="flow-arrow-"+uid();
+  const defs=flowSvg("defs");
+  const arrow=flowSvg("marker",{id:arrowId,markerWidth:8,markerHeight:8,refX:7,refY:4,orient:"auto"});
+  arrow.append(flowSvg("path",{d:"M0 0 8 4 0 8Z",fill:"#655861"}));
+  defs.append(arrow);
+  svg.replaceChildren(defs);
+  FLOW_LANES.forEach((role,index)=>{
+    svg.append(flowSvg("rect",{x:1,y:index*110,width:FLOW_WIDTH-2,height:110,class:"flow-lane lane-"+(index%2)}),
+      flowSvg("text",{x:13,y:index*110+22,class:"flow-role"},role));
+  });
+  for(const [source,target,{from="right",to="left",via=[],label}={}] of FLOW_EDGES){
+    const points=[flowAnchor(nodes.get(source),from),...via,flowAnchor(nodes.get(target),to)];
+    svg.append(flowSvg("polyline",{class:"flow-edge",points:points.map(point=>point.join(",")).join(" "),"marker-end":"url(#"+arrowId+")"}));
+    if(label) svg.append(flowSvg("text",{x:label[1],y:label[2],class:"flow-edge-label"},label[0]));
+  }
+  for(const [,x,y,lines,kind] of FLOW_NODES){
+    const group=flowSvg("g",{transform:"translate("+x+" "+y+")"});
+    svg.append(group);
+    if(kind==="start"||kind==="end"){
+      group.append(flowSvg("circle",{r:10,class:"flow-"+kind}),flowSvg("text",{y:27,class:"flow-node-label"},lines[0]));
+      continue;
+    }
+    if(!(kind instanceof RegExp)){
+      group.append(flowSvg("path",{d:"M0 -16 16 0 0 16 -16 0Z",class:"flow-gateway"}));
+      if(kind==="parallel") group.append(flowSvg("text",{y:5,class:"flow-plus"},"+"));
+      else lines.forEach((line,i)=>group.append(flowSvg("text",{y:29+i*12,class:"flow-node-label"},line)));
+      continue;
+    }
+    const stage=stages.find(item=>!used.has(item.id)&&kind.test(norm(maeBase(item.t))));
+    const status=stage?maeStatus(stage):"unlinked";
+    group.setAttribute("class","flow-node "+status);
+    group.append(flowSvg("rect",{x:-59,y:-22,width:118,height:44,rx:6}));
+    lines.forEach((line,i)=>group.append(flowSvg("text",{y:-2+(i-(lines.length-1)/2)*12,class:"flow-node-label"},line)));
+    if(!stage) continue;
+    used.add(stage.id);
+    const count=stage.itens.filter(item=>item.done).length+"/"+stage.itens.length;
+    group.append(flowSvg("text",{y:16,class:"flow-node-count"},count));
+    group.setAttribute("role","button");
+    group.setAttribute("tabindex","0");
+    group.setAttribute("aria-label",stage.t+" · "+ST_LABEL[status]+" · "+count);
+    group.addEventListener("click",()=>goToStage(stage.id));
+    group.addEventListener("keydown",event=>{
+      if(event.key!=="Enter"&&event.key!==" ") return;
+      event.preventDefault(); goToStage(stage.id);
+    });
+  }
+  return stages.filter(stage=>!used.has(stage.id));
+}
+function createClientFlow(container,goToStage){
+  const svg=flowSvg("svg",{viewBox:"0 0 "+FLOW_WIDTH+" "+FLOW_HEIGHT,role:"group","aria-label":"Fluxo do processo em raias"});
+  const scroll=h("div",{class:"flow-scroll",tabindex:0,"aria-label":"Navegar pelo fluxo"},svg);
+  const extra=h("div",{class:"flow-extra"});
+  const legend=h("div",{class:"flow-legend"},
+    h("span",{class:"flow-key todo"},"Não iniciada"),h("span",{class:"flow-key doing"},"Em andamento"),
+    h("span",{class:"flow-key done"},"Concluída"),h("span",{class:"flow-key unlinked"},"Sem vínculo"));
+  const inline=h("div",{class:"flow-inline"},scroll);
+  let scale=.85, previousView, pinch;
+  function zoom(value,x=scroll.clientWidth/2,y=scroll.clientHeight/2){
+    const point=[(scroll.scrollLeft+x)/scale,(scroll.scrollTop+y)/scale];
+    scale=Math.max(.16,Math.min(3,value));
+    svg.style.width=(FLOW_WIDTH*scale)+"px";
+    svg.style.height=(FLOW_HEIGHT*scale)+"px";
+    scroll.scrollLeft=point[0]*scale-x;
+    scroll.scrollTop=point[1]*scale-y;
+  }
+  function fit(){
+    zoom(Math.min(scroll.clientWidth/FLOW_WIDTH,scroll.clientHeight/FLOW_HEIGHT),0,0);
+    scroll.scrollTo(0,0);
+  }
+  const full=h("dialog",{class:"flow-full","aria-label":"Fluxo do cliente em tela cheia"});
+  const fullView=h("div",{class:"flow-full-view"});
+  const close=()=>full.close();
+  function tools(fullscreen){
+    return h("div",{class:"flow-tools"},
+      h("button",{class:"btn small",type:"button","aria-label":"Diminuir zoom",onclick:()=>zoom(scale/1.25)},"−"),
+      h("button",{class:"btn small",type:"button","aria-label":"Aumentar zoom",onclick:()=>zoom(scale*1.25)},"+"),
+      fullscreen?h("button",{class:"btn small",type:"button",onclick:fit},"Ajustar à tela"):null,
+      fullscreen?h("button",{class:"btn small",type:"button",onclick:close},"Fechar")
+        :h("button",{class:"btn small",type:"button",onclick:()=>{
+          previousView={scale,x:scroll.scrollLeft,y:scroll.scrollTop};
+          fullView.append(scroll); full.showModal();
+          requestAnimationFrame(fit);
+        }},"⤢ Ampliar"));
+  }
+  full.append(tools(true),fullView);
+  full.addEventListener("close",()=>{
+    inline.append(scroll);
+    zoom(previousView.scale,0,0);
+    scroll.scrollTo(previousView.x,previousView.y);
+  });
+  scroll.addEventListener("wheel",event=>{
+    if(!event.ctrlKey) return;
+    event.preventDefault();
+    const box=scroll.getBoundingClientRect();
+    zoom(scale*Math.exp(-event.deltaY/350),event.clientX-box.left,event.clientY-box.top);
+  },{passive:false});
+  scroll.addEventListener("touchmove",event=>{
+    if(event.touches.length!==2) { pinch=null; return; }
+    event.preventDefault();
+    const [a,b]=event.touches;
+    const box=scroll.getBoundingClientRect();
+    const next={distance:Math.hypot(a.clientX-b.clientX,a.clientY-b.clientY),
+      x:(a.clientX+b.clientX)/2-box.left,y:(a.clientY+b.clientY)/2-box.top};
+    if(pinch?.distance&&next.distance){
+      zoom(scale*next.distance/pinch.distance,pinch.x,pinch.y);
+      scroll.scrollLeft+=pinch.x-next.x; scroll.scrollTop+=pinch.y-next.y;
+    }
+    pinch=next;
+  },{passive:false});
+  for(const event of ["touchend","touchcancel"]) scroll.addEventListener(event,()=>{ pinch=null; });
+  container.append(legend,tools(false),inline,extra,full);
+  zoom(scale,0,0);
+  return stages=>{
+    const jump=id=>{
+      if(full.open) close();
+      goToStage(id);
+    };
+    const remaining=renderFlow(svg,stages,jump);
+    extra.replaceChildren();
+    if(remaining.length) extra.append(h("strong",null,"Outras etapas do onboarding"),
+      h("ul",null,remaining.map(stage=>h("li",null,h("button",{class:"btn small",type:"button",
+        onclick:()=>jump(stage.id)},stage.t+" · "+ST_LABEL[maeStatus(stage)])))));
+  };
 }
 
 function renderModal(){
@@ -1188,6 +1424,7 @@ function renderModal(){
   fillCats();
   bind(setor,"setor",fillCats); bind(cat,"cat");
   const status=bind(h("select",{id:"fStatus"},colsFor(onb?"onb":"all").map(c=>h("option",{value:c.id,selected:d.status===c.id},c.name))),"status",()=>{
+    stampCardColumn(d);
     if(onb){ d.etapaDesde=new Date().toISOString(); if(d.status==="entregue") d.doneAt=d.etapaDesde; else delete d.doneAt; renderCk(); return; }
     if(d.status==="done") d.doneAt=new Date().toISOString(); else delete d.doneAt;
     waitWrap.hidden=d.status!=="waiting";
@@ -1436,6 +1673,7 @@ function renderModal(){
   const flowBody=ot?h("div",{class:"client-flow-body"}):null;
   const flowDetails=ot?h("details",{class:"client-flow",open:clientFlowOpen},
     h("summary",null,"Fluxo do cliente"),flowBody):null;
+  const refreshFlow=flowBody?createClientFlow(flowBody,jumpToStage):null;
   function jumpToStage(id){
     openMaes.add(id);
     soMinhas=false; stFil="";
@@ -1446,7 +1684,7 @@ function renderModal(){
     target?.scrollIntoView({block:"center"});
   }
   function updateFlow(){
-    if(flowDetails?.open) renderClientFlow(flowBody,d,jumpToStage);
+    if(flowDetails?.open) refreshFlow(d.maes??[]);
   }
   flowDetails?.addEventListener("toggle",()=>{
     if(draft!==d||!flowDetails.isConnected) return;
@@ -1535,7 +1773,7 @@ function renderModal(){
           logEv((to?"concluiu a etapa":"reabriu a etapa")+" “"+mm.t+"”"); renderMaes(); touch();
           showUndo(to?"Etapa marcada como concluída.":"Etapa reaberta.",undoTo(snap)); }},full?"Reabrir etapa":"Concluir etapa inteira");
         const fase=mm.fase||(mm.hoje?"hoje":null);
-        const setFase=f=>{ mm.hoje=null; mm.fase=fase===f?null:f; logEv(mm.fase==="aguardando"?"colocou em aguardando terceiros a etapa “"+mm.t+"”":mm.fase==="hoje"?"marcou para hoje a etapa “"+mm.t+"”":mm.fase==="andamento"?"colocou em andamento a etapa “"+mm.t+"”":"tirou de Hoje/Em andamento a etapa “"+mm.t+"”"); renderMaes(); touch(); };
+        const setFase=f=>{ mm.hoje=null; mm.fase=fase===f?null:f; stampStagePhase(mm); logEv(mm.fase==="aguardando"?"colocou em aguardando terceiros a etapa “"+mm.t+"”":mm.fase==="hoje"?"marcou para hoje a etapa “"+mm.t+"”":mm.fase==="andamento"?"colocou em andamento a etapa “"+mm.t+"”":"tirou de Hoje/Em andamento a etapa “"+mm.t+"”"); renderMaes(); touch(); };
         const hojeBtn=!full&&h("span",{class:"seg",role:"group","aria-label":"Situação da etapa"},
           h("button",{type:"button","aria-pressed":String(fase==="hoje"),onclick:()=>setFase("hoje")},"Fazer hoje"),
           h("button",{type:"button","aria-pressed":String(fase==="andamento"),onclick:()=>setFase("andamento")},"Em andamento"),
@@ -1611,25 +1849,29 @@ function renderModal(){
     if(!d.anexos.length) anxBox.append(h("div",{class:"hint"},"Nenhum arquivo anexado."));
   }
   renderAnx();
-  const fileIn=h("input",{type:"file",id:"anxFile",accept:"application/pdf,.pdf,text/csv,.csv",multiple:true,hidden:true});
-  const anxBtn=h("button",{class:"btn",type:"button",onclick:()=>fileIn.click()},"+ Anexar PDF ou CSV");
+  const acceptedFiles="application/pdf,.pdf,text/csv,.csv"+(attachmentImagesReady?",.jpg,.jpeg,.png,.webp,.gif":"");
+  const fileIn=h("input",{type:"file",id:"anxFile",accept:acceptedFiles,multiple:true,hidden:true});
+  const anxBtn=h("button",{class:"btn",type:"button",onclick:()=>fileIn.click()},
+    attachmentImagesReady?"+ Anexar PDF, CSV ou imagem":"+ Anexar PDF ou CSV");
   if(!canWrite||DB.offline) anxBtn.disabled=true;
   fileIn.addEventListener("change",async()=>{
     const files=[...fileIn.files]; fileIn.value="";
     for(const f of files){
       const isPdf=/\.pdf$/i.test(f.name)||f.type==="application/pdf";
       const isCsv=/\.csv$/i.test(f.name)||/csv/i.test(f.type);
-      if(!isPdf&&!isCsv){ anxMsg.textContent="“"+f.name+"” não é PDF nem CSV."; continue; }
+      const imageKind=attachmentImagesReady&&Object.keys(imageTypes).find(key=>imageTypes[key]===f.type||
+        f.name.toLowerCase().endsWith("."+key)||(key==="jpg"&&/\.jpeg$/i.test(f.name)));
+      if(!isPdf&&!isCsv&&!imageKind){ anxMsg.textContent="Formato de arquivo indisponível."; continue; }
       if(f.size>20*1048576){ anxMsg.textContent="“"+f.name+"” passa de 20 MB, o limite por arquivo."; continue; }
       anxBtn.disabled=true; anxMsg.textContent="Enviando "+f.name+"…";
       try{
-        let blob=f, type="application/pdf";
+        let blob=f, type=imageKind?imageTypes[imageKind]:"application/pdf";
         if(isCsv){ type="text/csv"; blob=new Blob([await toUtf8(f)],{type:"text/csv"}); }
 
 const id=crypto.randomUUID();
         if(draftIsNew){
           pendingFiles.set(d.id,[...(pendingFiles.get(d.id)||[]),{id,blob,name:f.name,type}]);
-          d.anexos.push({id,name:f.name,tipo:isCsv?"csv":"pdf",size:blob.size,by:myName(),at:new Date().toISOString()});
+          d.anexos.push({id,name:f.name,tipo:isCsv?"csv":imageKind||"pdf",size:blob.size,by:myName(),at:new Date().toISOString()});
         }else{
           d.anexos.push(await DB.upload(d.id,blob,f.name,type,id));
           await refreshTask(d.id);
@@ -1687,6 +1929,7 @@ const id=crypto.randomUUID();
     ? h("div",{style:"display:flex;gap:8px"},h("button",{class:"btn",type:"button",onclick:closeScrim},"Cancelar"),
         h("button",{class:"btn primary",type:"button",onclick:async e=>{ if(!draft.title.trim()){ title.focus(); title.placeholder=onb?"Informe o nome do Dr.(a)":"Dê um título à tarefa"; return; } const t={...JSON.parse(JSON.stringify(draft)),updatedAt:new Date().toISOString()};
 const button=e.currentTarget;button.disabled=true;
+          stampCardColumn(t,t.updatedAt);
           if(await persist(t)){draftIsNew=false;closeScrim();}
           else if(button.isConnected) button.disabled=false; }},onb?"Criar cliente":"Criar tarefa"))
     : h("button",{class:"btn primary",type:"button",onclick:closeScrim},"Fechar");
@@ -2007,7 +2250,8 @@ $("#q").addEventListener("input",e=>{F.q=e.target.value;render();});
 $("#fResp").addEventListener("change",e=>{F.resp=e.target.value;render();});
 $("#fCli").addEventListener("change",e=>{F.cli=e.target.value;render();});
 $("#fStale").addEventListener("change",e=>{F.stale=e.target.value;render();});
-$("#fClear").addEventListener("click",()=>{ Object.assign(F,{q:"",resp:"",prio:"",mine:false,late:false,today:false,time:"",pac:"",onbOnly:false,cli:"",stale:""}); banner(""); render(); });
+$("#fPeriod").addEventListener("change",e=>{F.period=e.target.value;render();});
+$("#fClear").addEventListener("click",()=>{ Object.assign(F,{q:"",resp:"",prio:"",mine:false,late:false,today:false,time:"",pac:"",onbOnly:false,cli:"",stale:"",period:""}); banner(""); render(); });
 $("#fPrio").addEventListener("change",e=>{F.prio=e.target.value;render();});
 $("#fTime").addEventListener("change",e=>{F.time=e.target.value;render();});
 $("#fPac").addEventListener("change",e=>{F.pac=e.target.value;render();});
@@ -2018,7 +2262,7 @@ $("#meSel").addEventListener("change",e=>{ ls("great-op-me",e.target.value); ban
 $("#vClose").addEventListener("click",closeViewer);
 $("#viewer").addEventListener("click",e=>{ if(e.target.id==="viewer") closeViewer(); });
 $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeScrim(); });
-document.addEventListener("keydown",e=>{ if(e.key==="Escape"&&$("#viewer").classList.contains("open")){ closeViewer(); return; } if(e.key==="Escape"&&$("#scrim").classList.contains("open")) closeScrim(); });
+document.addEventListener("keydown",e=>{ if(e.key!=="Escape"||$(".flow-full[open]")) return; if($("#viewer").classList.contains("open")) closeViewer(); else if($("#scrim").classList.contains("open")) closeScrim(); });
 
 setInterval(()=>{ if(MODE==="ok"&&!$("#scrim").classList.contains("open")) render(); },60000);
 if(new URLSearchParams(location.hash.slice(1)).has("acesso")) history.replaceState(history.state,"",location.pathname+location.search);
@@ -2064,10 +2308,11 @@ async function synchronizeBoard(initial=false){
   const startedAt=taskEpoch;
   if(initial){ MODE="loading"; setStatus("Carregando quadro…"); render(); }
   try{
-    const [rows,members,config,organization,photos]=await Promise.all([
+    const [rows,members,config,organization,photos,images]=await Promise.all([
       DB.listTasks(),DB.listTeam(),DB.config(),
       initial?DB.organizationReady().catch(()=>false):null,
-      initial?DB.memberPhotosReady().catch(()=>false):null
+      initial?DB.memberPhotosReady().catch(()=>false):null,
+      initial?DB.attachmentImagesReady().catch(()=>false):null
     ]);
     if(startedAt!==taskEpoch||chains.size||saveTimer) return;
     const previous=JSON.stringify([tasks,allTeam,CFG,MODELO]);
@@ -2075,6 +2320,7 @@ async function synchronizeBoard(initial=false){
     applyCfg(config);
     if(organization!==null) organizationReady=organization;
     if(photos!==null) memberPhotosReady=photos;
+    if(images!==null) attachmentImagesReady=images;
     const loaded=MODE!=="ok";
     MODE="ok"; canWrite=true;
     $("#account").textContent=snapshot?"Cópia local":"Acesso público";

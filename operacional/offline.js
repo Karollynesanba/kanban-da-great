@@ -21,6 +21,7 @@ function createOfflineStore(snapshot) {
     offline: true,
     organizationReady: async () => true,
     memberPhotosReady: async () => true,
+    attachmentImagesReady: async () => false,
     listTasks: async () => copy(data.tasks),
     getTask: async id => copy(find(id) ?? null),
     listTeam: async () => copy(data.team),

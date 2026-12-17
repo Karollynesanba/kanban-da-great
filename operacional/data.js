@@ -8,7 +8,8 @@ const taskKeys = [
   'id', 'title', 'setor', 'cat', 'status', 'prio', 'prazo', 'hora', 'resps', 'cliente', 'link',
   'aguardando', 'desc', 'repetirDias', 'serieId', 'instancia', 'visivelEm', 'checklist', 'insta',
   'pacote', 'time', 'gestor', 'dataEntrada', 'contrato', 'orcamento', 'reuniaoData', 'reuniaoHora',
-  'reuniaoStatus', 'pagamento', 'procedimento', 'perfilStatus', 'linkDrive', 'linkTrello', 'maes', 'hist'
+  'reuniaoStatus', 'pagamento', 'procedimento', 'perfilStatus', 'linkDrive', 'linkTrello', 'maes', 'hist',
+  'hojeAt', 'colDesde', 'fixado'
 ];
 const compactTask = task => task && Object.fromEntries(taskKeys.map(key => [key, task[key]]));
 
@@ -37,6 +38,7 @@ export function createStore() {
     ...Object.fromEntries(mutations.map(name => [name, (...args) => call(name, ...args)])),
     organizationReady: () => call('organizationReady'),
     memberPhotosReady: () => call('memberPhotosReady'),
+    attachmentImagesReady: () => call('attachmentImagesReady'),
     listTeam: () => call('listTeam'),
     config: () => call('config'),
     getTask: id => call('getTask', id),

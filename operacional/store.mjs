@@ -12,6 +12,10 @@ const onboardingFields = ['insta', 'pacote', 'time', 'gestor', 'dataEntrada', 'c
   'reuniaoData', 'reuniaoHora', 'reuniaoStatus', 'pagamento', 'procedimento', 'perfilStatus', 'linkDrive', 'linkTrello'];
 const taskFields = '*,task_comments(*),task_attachments(*)';
 const same = (a, b) => JSON.stringify(a) === JSON.stringify(b);
+export const attachmentTypes = {
+  pdf: 'application/pdf', csv: 'text/csv', jpg: 'image/jpeg',
+  png: 'image/png', webp: 'image/webp', gif: 'image/gif'
+};
 
 function read(result) {
   if (result.error) throw result.error;
@@ -89,6 +93,13 @@ function taskOnboarding(next, previous = {}, current = {}) {
   return { ...current, maes, hist };
 }
 
+function stampColumn(data, status, next, previous) {
+  const now = new Date().toISOString();
+  return { ...data, colDesde: now,
+    ...(status === 'today' || (status === next.status && next.hojeAt && next.hojeAt !== previous?.hojeAt)
+      ? { hojeAt: now } : {}) };
+}
+
 export function createStore(client, admin) {
   const bucket = client.storage.from('anexos');
   const rpc = async (name, args) => read(await client.rpc(name, args));
@@ -105,18 +116,24 @@ export function createStore(client, admin) {
     }
     throw new Error('O quadro mudou durante a gravação.');
   }
-  async function updateOnboardingTask(next, previous, patch) {
+  async function updateTaskWithMetadata(next, previous, patch) {
     for (let attempt = 0; attempt < 5; attempt++) {
-      const current = read(await client.from('tasks').select('onb,updated_at')
-        .eq('id', next.id).eq('setor', 'onbtask').single());
-      const onb = taskOnboarding(next, previous, current.onb);
-      const items = onb.maes.flatMap(stage => stage.itens);
-      const complete = items.length > 0 && items.every(item => item.done);
-      const saved = read(await admin.from('tasks').update({ ...patch, ...(complete ? { status: 'done' } : {}), onb })
-        .eq('id', next.id).eq('setor', 'onbtask').eq('updated_at', current.updated_at).select('id').maybeSingle());
+      const current = read(await client.from('tasks').select('onb,status,setor,updated_at').eq('id', next.id).single());
+      const update = { ...patch };
+      let onb = current.onb ?? {};
+      if (next.setor === 'onbtask' && current.setor === 'onbtask') {
+        onb = taskOnboarding(next, previous, onb);
+        const items = onb.maes.flatMap(stage => stage.itens);
+        if (items.length && items.every(item => item.done)) update.status = 'done';
+      } else if (next.setor === 'onb') {
+        onb = { ...onb, ...onboarding(next, previous) };
+      }
+      if (update.status && update.status !== current.status) onb = stampColumn(onb, update.status, next, previous);
+      const saved = read(await admin.from('tasks').update({ ...update, onb })
+        .eq('id', next.id).eq('updated_at', current.updated_at).select('id').maybeSingle());
       if (saved) return;
     }
-    throw new Error('O onboarding mudou durante a gravação.');
+    throw new Error('O cartão mudou durante a gravação.');
   }
   return {
     async listTasksPage(start, limit) {
@@ -141,6 +158,10 @@ export function createStore(client, admin) {
       if (result.error?.code === '42703') return false;
       read(result);
       return true;
+    },
+    async attachmentImagesReady() {
+      const details = read(await admin.storage.getBucket('anexos'));
+      return ['jpg', 'png', 'webp', 'gif'].every(type => details.allowed_mime_types?.includes(attachmentTypes[type]));
     },
     async config() {
       return read(await client.from('board_config').select('data').eq('id', 'board').single()).data;
@@ -167,11 +188,12 @@ export function createStore(client, admin) {
         const payload = { id: next.id, ...fields(next), checklist: next.checklist ?? [] };
         if (next.setor === 'onb') payload.onb = onboarding(next);
         if (next.setor === 'onbtask') payload.onb = taskOnboarding(next);
+        if (next.status) payload.onb = stampColumn(payload.onb, next.status, next);
         read(await client.from('tasks').insert(payload));
       } else {
         const patch = fields(next, previous);
-        if (next.setor === 'onbtask') {
-          await updateOnboardingTask(next, previous, patch);
+        if (next.setor === 'onbtask' || patch.status !== undefined) {
+          await updateTaskWithMetadata(next, previous, patch);
           return getTask(next.id);
         }
         if (Object.keys(patch).length) {
@@ -211,8 +233,10 @@ export function createStore(client, admin) {
       read(await client.from('task_comments').insert({ id: comment.id, task_id: id, texto: comment.text }));
     },
     async prepareUpload(taskId, name, type, size, id) {
+      const kind = Object.keys(attachmentTypes).find(key => attachmentTypes[key] === type);
+      if (!kind) throw new Error('Tipo de anexo inválido.');
       read(await client.from('task_attachments').insert({
-        id, task_id: taskId, storage_path: id, nome: name, tipo: type === 'application/pdf' ? 'pdf' : 'csv',
+        id, task_id: taskId, storage_path: id, nome: name, tipo: kind,
         tamanho: size
       }));
       try {
@@ -229,7 +253,7 @@ export function createStore(client, admin) {
         const file = read(await admin.storage.from('anexos').info(id));
         const receivedSize = file.size ?? file.metadata?.size;
         const receivedType = file.contentType?.split(';')[0];
-        const expectedType = row.tipo === 'csv' ? 'text/csv' : 'application/pdf';
+        const expectedType = attachmentTypes[row.tipo];
         if (Number(receivedSize) !== Number(row.tamanho) || (receivedType && receivedType !== expectedType)) {
           throw new Error('Arquivo incompatível com os dados do anexo.');
         }

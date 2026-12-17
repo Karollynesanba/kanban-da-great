@@ -1,5 +1,5 @@
 import { openServerSession } from './access.mjs';
-import { createStore } from './store.mjs';
+import { attachmentTypes, createStore } from './store.mjs';
 
 let currentStore;
 let expiry = 0;
@@ -28,12 +28,14 @@ const memberPhoto = photo => text(photo, 100000) && /^data:image\/jpeg;base64,[A
 const list = (value, max, valid) => Array.isArray(value) && value.length <= max && value.every(valid);
 const optional = (value, valid) => value == null || valid(value);
 const date = value => typeof value === 'string' && /^\d{4}-\d{2}-\d{2}$/.test(value);
+const timestamp = value => text(value, 40) && Number.isFinite(Date.parse(value));
 const subtask = item => object(item) && uuid(item.id) && text(item.t, 2000) &&
   typeof item.done === 'boolean' && optional(item.resp, uuid) &&
   optional(item.by, value => text(value, 120)) && optional(item.at, value => text(value, 40));
 const stage = value => object(value) && uuid(value.id) && text(value.t, 500) &&
   optional(value.resp, uuid) && optional(value.prazo, date) &&
-  optional(value.fase, phase => ['hoje', 'andamento', 'aguardando'].includes(phase)) && list(value.itens, 150, subtask);
+  optional(value.fase, phase => ['hoje', 'andamento', 'aguardando'].includes(phase)) &&
+  optional(value.hojeAt, timestamp) && optional(value.faseDesde, timestamp) && list(value.itens, 150, subtask);
 const onboardingTask = value => value.setor === 'onbtask'
   ? list(value.maes, 100, stage) && (value.hist == null || list(value.hist, 80, entry =>
     object(entry) && uuid(entry.id) && text(entry.txt, 4000) && text(entry.at, 40) && text(entry.by, 120)))
@@ -43,11 +45,13 @@ const actions = {
   listTeam: noArgs,
   organizationReady: noArgs,
   memberPhotosReady: noArgs,
+  attachmentImagesReady: noArgs,
   addMember: ([name, photo]) => typeof name === 'string' && text(name.trim(), 100) &&
     (photo == null || memberPhoto(photo)),
   config: noArgs,
   getTask: oneId,
   saveTask: ([next, previous]) => object(next) && id(next.id) && text(next.title, 500) && onboardingTask(next) &&
+    optional(next.hojeAt, timestamp) && optional(next.colDesde, timestamp) &&
     (!previous || (object(previous) && previous.id === next.id && onboardingTask(previous))),
   deleteTask: oneId,
   setTaskPinned: ([taskId, pinned]) => id(taskId) && typeof pinned === 'boolean',
@@ -65,7 +69,7 @@ const actions = {
     new Set(ids).size === ids.length && ids.every(id),
   comment: ([taskId, value]) => id(taskId) && object(value) && uuid(value.id) && text(value.text, 12000),
   prepareUpload: ([taskId, name, type, size, fileId]) => id(taskId) && text(name, 255) &&
-    ['application/pdf', 'text/csv'].includes(type) && natural(size, 20 * 1024 * 1024) && uuid(fileId),
+    Object.values(attachmentTypes).includes(type) && natural(size, 20 * 1024 * 1024) && uuid(fileId),
   finishUpload: oneUUID,
   removeAttachment: oneUUID,
   signDownload: oneUUID,
