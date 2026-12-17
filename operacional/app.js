@@ -265,12 +265,23 @@ function buildMaes(){
 function maeStatus(m){
   const n=m.itens.length, dn=m.itens.filter(i=>i.done).length, td=todayStr();
   if(n&&dn===n) return "done";
-  if(m.fase==="hoje"||(m.hoje&&!m.fase)) return "today";
-  if(m.fase==="aguardando") return "waiting";
-  if(m.fase==="andamento") return "doing";
+  const phase=effectiveStagePhase(m,td);
+  if(phase==="hoje") return "today";
+  if(phase==="aguardando") return "waiting";
+  if(phase==="andamento") return "doing";
   if(m.prazo===td) return "today";
   if(dn>0) return "doing";
   return "todo";
+}
+function recordedTodayPhase(stage){
+  return stage.fase||(stage.hoje?"hoje":null);
+}
+function plannedStageDay(stage){
+  return dayKey(stage.hojeAt)||dayKey(stage.faseDesde)||dayKey(stage.hoje);
+}
+function effectiveStagePhase(stage,today=todayStr()){
+  const phase=recordedTodayPhase(stage);
+  return phase==="hoje"&&plannedStageDay(stage)!==today?null:phase;
 }
 const ST_LABEL={today:"Hoje",doing:"Em andamento",waiting:"Aguardando terceiros",done:"Concluída",todo:"A fazer"};
 const FLOW_LANES=["Head","Gestor","Designer","Roteirista / Editor","Monitor de atendimento","Atendente"];
@@ -439,8 +450,10 @@ const saoPaulo="America/Sao_Paulo";
 const dayFormat=new Intl.DateTimeFormat("sv-SE",{timeZone:saoPaulo});
 const hourFormat=new Intl.DateTimeFormat("pt-BR",{timeZone:saoPaulo,hour:"2-digit",minute:"2-digit",hourCycle:"h23"});
 const dayKey=value=>{
+  if(typeof value!=="string") return "";
   const stamp=Date.parse(value);
-  return Number.isFinite(stamp)?dayFormat.format(stamp):"";
+  if(!Number.isFinite(stamp)) return "";
+  return /^\d{4}-\d{2}-\d{2}$/.test(value)?value:dayFormat.format(stamp);
 };
 function todayStr(){ return dayFormat.format(new Date()); }
 function dayDistance(from,to){ return Math.round((Date.parse(to)-Date.parse(from))/864e5); }
@@ -449,6 +462,7 @@ function dayLabel(value){
   return {age,label:age===0?"hoje":age===1?"ontem":key.slice(8)+"/"+key.slice(5,7)};
 }
 function exactTime(value){
+  if(value===dayKey(value)) return value.split("-").reverse().join("/");
   return new Date(value).toLocaleString("pt-BR",{timeZone:saoPaulo,dateStyle:"short",timeStyle:"short"});
 }
 function completionMark(task,masculine=false,total){
@@ -813,22 +827,37 @@ function etapaCols(){
   const and=by("EM ANDAMENTO")||COLS.find(c=>c.id==="doing"&&c!==hoje)||COLS[2]||COLS[0];
   const done=COLS.find(c=>c.id==="done")||COLS[COLS.length-1];
   const wait=COLS.find(c=>norm(c.name).startsWith("AGUARDANDO"))||COLS.find(c=>c.id==="waiting"&&c!==and)||and;
-  return {today:hoje.id,doing:and.id,waiting:wait.id,done:done.id};
+  return {todo:COLS[0].id,today:hoje.id,doing:and.id,waiting:wait.id,done:done.id};
+}
+function dayAfter(day){
+  return day?new Date(Date.parse(day)+864e5).toISOString().slice(0,10):"";
 }
 function etapaCards(){
-  const map=etapaCols(), out=[];
+  const map=etapaCols(), out=[], today=todayStr();
   tasks.filter(t=>isOnbTask(t)&&!hiddenFuture(t)).forEach(t=>{
     const complete=onbStats(t).complete;
     (t.maes||[]).forEach((m,mi)=>{
-    const st=maeStatus(m); if(st==="todo"||(st==="done"&&complete)) return;
+    const st=maeStatus(m), phase=effectiveStagePhase(m,today);
+    const plannedDay=plannedStageDay(m);
+    const expiredPlan=recordedTodayPhase(m)==="hoje"&&(!plannedDay||plannedDay<today);
+    const overdue=Boolean(m.prazo&&m.prazo<today);
+    if((st==="todo"&&!expiredPlan&&!overdue)||(st==="done"&&complete)) return;
     const n=m.itens.length, dn=m.itens.filter(i=>i.done).length;
     const resps=[...new Set([...respsOf(t),m.resp,...m.itens.map(i=>i.resp)].filter(Boolean))];
     const checkTimes=m.itens.filter(i=>i.done&&i.at).map(i=>i.at).sort();
     const doneAt=st==="done"?(m.doneAt||checkTimes.at(-1)):undefined;
+    let colDesde=doneAt||m.faseDesde||(st==="doing"?checkTimes[0]:undefined)||t.createdAt;
+    if(st==="today"){
+      colDesde=phase==="hoje"?[m.hojeAt,m.faseDesde,m.hoje].find(value=>dayKey(value)===today):today;
+    }else if(expiredPlan&&st!=="done"){
+      const exitDay=dayAfter(plannedDay);
+      colDesde=st==="doing"&&dayKey(checkTimes[0])>exitDay?checkTimes[0]:exitDay;
+    }else if(st==="todo"&&overdue){
+      colDesde=dayAfter(m.prazo);
+    }
     out.push({virtual:true,id:"v:"+t.id+":"+m.id,parentId:t.id,maeId:m.id,etapaSt:st,ordem:null,
       title:(mi+1)+". "+m.t,cliente:t.cliente||t.title,desc:"",setor:ONBTASK_SETOR,prio:t.prio,status:map[st],
-      prazo:m.prazo||"",resps,checklist:[],n,dn,hojeAt:m.hojeAt,doneAt,
-      colDesde:doneAt||m.faseDesde||(st==="doing"?checkTimes[0]:undefined)||t.createdAt});
+      prazo:m.prazo||"",resps,checklist:[],n,dn,hojeAt:m.hojeAt,doneAt,colDesde});
     });
   });
   return out;
@@ -1772,7 +1801,7 @@ function renderModal(){
           mm.itens.forEach(i=>{ if(i.done!==to){ i.done=to; if(to){ i.by=myName(); i.at=now; } else { delete i.by; delete i.at; } } });
           logEv((to?"concluiu a etapa":"reabriu a etapa")+" “"+mm.t+"”"); renderMaes(); touch();
           showUndo(to?"Etapa marcada como concluída.":"Etapa reaberta.",undoTo(snap)); }},full?"Reabrir etapa":"Concluir etapa inteira");
-        const fase=mm.fase||(mm.hoje?"hoje":null);
+        const fase=effectiveStagePhase(mm);
         const setFase=f=>{ mm.hoje=null; mm.fase=fase===f?null:f; stampStagePhase(mm); logEv(mm.fase==="aguardando"?"colocou em aguardando terceiros a etapa “"+mm.t+"”":mm.fase==="hoje"?"marcou para hoje a etapa “"+mm.t+"”":mm.fase==="andamento"?"colocou em andamento a etapa “"+mm.t+"”":"tirou de Hoje/Em andamento a etapa “"+mm.t+"”"); renderMaes(); touch(); };
         const hojeBtn=!full&&h("span",{class:"seg",role:"group","aria-label":"Situação da etapa"},
           h("button",{type:"button","aria-pressed":String(fase==="hoje"),onclick:()=>setFase("hoje")},"Fazer hoje"),
