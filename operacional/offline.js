@@ -48,6 +48,11 @@ function createOfflineStore(snapshot) {
     setMemberPhoto: async (id, foto) => { getMember(id).foto = foto; save(); },
     saveTask: async (next, previous) => {
       const index = data.tasks.findIndex(task => task.id === next.id);
+      const today = stageDay(new Date().toISOString());
+      const cols = data.board.cols;
+      const previousTask = data.tasks[index];
+      const previousStatus = previousTask?.status;
+      const previousAdvance = isOnbTask(previousTask) && sprintAdvancement(previousTask, cols, today);
       if (index < 0) {
         const task = copy(next);
         task.checklist = decorateChecklist(task.checklist);
@@ -64,6 +69,15 @@ function createOfflineStore(snapshot) {
           if (previous?.[field] && !(field in next)) delete task[field];
         }
         Object.assign(task, copy(Object.fromEntries(patch)));
+      }
+      const task = find(next.id);
+      const advance = isOnbTask(task) && sprintAdvancement(task, cols, today);
+      if (advance) Object.assign(task, previousAdvance || advance, { ordem: null });
+      if (isOnbTask(task) && previousStatus && task.status !== previousStatus && task.colDesde) {
+        const column = cols.find(column => column.id === task.status);
+        const event = { id: uid(), cardStatus: task.status, at: task.colDesde, by: myName(),
+          txt: 'moveu o cartão para ' + (column?.name ?? task.status) + (advance ? ' automaticamente' : '') };
+        task.cardMoves = [event, ...(task.cardMoves ?? [])];
       }
       save();
     },

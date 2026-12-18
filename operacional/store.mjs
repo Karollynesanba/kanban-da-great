@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import { stageDay, stageStatus } from './stage-state.js';
+import { sprintAdvancement, stageDay, stageEnteredAt, stageStatus } from './stage-state.js';
 
 const columns = {
   title: 'title', setor: 'setor', cat: 'cat', status: 'status', prio: 'prio', prazo: 'prazo',
@@ -94,7 +94,7 @@ function taskOnboarding(next, previous = {}, current = {}, now = new Date().toIS
     itens: mergeEntries(base.itens ?? [], local.itens, remote.itens, (a, b, c) => mergeFields(a, b, c))
   }));
   const seen = new Set([...(previous.hist ?? []), ...(current.hist ?? [])].map(event => event.id));
-  const added = (next.hist ?? []).filter(event => !seen.has(event.id)).map(({ stageStatus: _status, ...event }) => event);
+  const added = (next.hist ?? []).filter(event => !seen.has(event.id)).map(({ stageStatus: _stageStatus, cardStatus: _cardStatus, ...event }) => ({ ...event, ...(event.stageId ? { stageStatus: null } : {}) }));
   const baseById = new Map((previous.maes ?? []).map(stage => [stage.id, stage]));
   const nextById = new Map(next.maes.map(stage => [stage.id, stage]));
   const currentById = new Map((current.maes ?? []).map(stage => [stage.id, stage]));
@@ -112,7 +112,8 @@ function taskOnboarding(next, previous = {}, current = {}, now = new Date().toIS
 
     const after = stageStatus(stage, today);
     if (after === before) {
-      if (remote.faseDesde) stage.faseDesde = remote.faseDesde;
+      const enteredAt = stageEnteredAt({ ...current, maes: current.maes ?? [] }, remote, before);
+      if (enteredAt) stage.faseDesde = enteredAt;
       else delete stage.faseDesde;
       if (remote.doneAt) stage.doneAt = remote.doneAt;
       else delete stage.doneAt;
@@ -122,9 +123,9 @@ function taskOnboarding(next, previous = {}, current = {}, now = new Date().toIS
     stage.faseDesde = now;
     if (after === 'done') stage.doneAt = now;
     else delete stage.doneAt;
-    const event = added.find(entry => entry.stageId === stage.id ||
-      (!entry.stageId && entry.txt.includes('“' + stage.t + '”') &&
-        /^(moveu a etapa|marcou para hoje|colocou em |tirou de Hoje|concluiu a etapa|reabriu a etapa)/i.test(entry.txt)));
+    const event = added.find(entry =>
+      /^(moveu a etapa|marcou para hoje|colocou em |tirou de Hoje|tirou a etapa|concluiu a etapa|reabriu a etapa)/i.test(entry.txt) &&
+      (entry.stageId === stage.id || (!entry.stageId && entry.txt.includes('“' + stage.t + '”'))));
     const details = { at: now, stageId: stage.id, stageStatus: after };
     if (event) Object.assign(event, details);
     else added.unshift({ ...details, id: randomUUID(), by: added[0]?.by ?? 'Quadro',
@@ -135,11 +136,16 @@ function taskOnboarding(next, previous = {}, current = {}, now = new Date().toIS
   return { ...current, maes, hist };
 }
 
-function stampColumn(data, status, next, previous) {
-  const now = new Date().toISOString();
-  return { ...data, colDesde: now,
-    ...(status === 'today' || (status === next.status && next.hojeAt && next.hojeAt !== previous?.hojeAt)
-      ? { hojeAt: now } : {}) };
+function stampColumn(data, now, isToday) {
+  return { ...data, colDesde: now, ...(isToday ? { hojeAt: now } : {}) };
+}
+
+function stampOnboardingColumn(data, column, at, automatically) {
+  if (!at) return { ...data, colDesde: null };
+  const latest = data.hist.find(event => event.at === at);
+  const movement = { id: randomUUID(), at, cardStatus: column.id, by: latest?.by ?? 'Quadro',
+    txt: 'moveu o cartão para ' + column.name + (automatically ? ' automaticamente' : '') };
+  return { ...data, cardMoves: [movement, ...(data.cardMoves ?? [])], colDesde: at };
 }
 
 export function createStore(client, admin) {
@@ -158,19 +164,42 @@ export function createStore(client, admin) {
     }
     throw new Error('O quadro mudou durante a gravação.');
   }
+  const config = async () => read(await client.from('board_config').select('data').eq('id', 'board').single()).data;
   async function updateTaskWithMetadata(next, previous, patch) {
+    const board = await config();
+    const cols = board?.cols ?? [];
+    const columnFor = (status, setor) => (setor === 'onb' ? board?.onbCols ?? [] : cols)
+      .find(column => column.id === status) ?? { id: status, name: status };
     for (let attempt = 0; attempt < 5; attempt++) {
       const current = read(await client.from('tasks').select('onb,status,setor,updated_at').eq('id', next.id).single());
       const update = { ...patch };
       let onb = current.onb ?? {};
+      const now = new Date().toISOString();
+      const today = stageDay(now);
+      let advance, previousAdvance;
       if (next.setor === 'onbtask' && current.setor === 'onbtask') {
-        onb = taskOnboarding(next, previous, onb, new Date().toISOString());
+        previousAdvance = sprintAdvancement({ ...onb, status: current.status }, cols, today);
+        onb = taskOnboarding(next, previous, onb, now);
         const items = onb.maes.flatMap(stage => stage.itens);
         if (items.length && items.every(item => item.done)) update.status = 'done';
+        else if (current.status === 'done' && !update.status) update.status = cols[0]?.id ?? 'todo';
+        const candidate = update.status ?? current.status;
+        advance = sprintAdvancement({ ...onb, status: candidate }, cols, today);
+        if (advance) update.status = advance.status;
       } else if (next.setor === 'onb') {
         onb = { ...onb, ...onboarding(next, previous) };
       }
-      if (update.status && update.status !== current.status) onb = stampColumn(onb, update.status, next, previous);
+      if (update.status && update.status !== current.status) {
+        const column = columnFor(update.status, next.setor);
+        if (next.setor === 'onbtask' && current.setor === 'onbtask') {
+          const at = advance && current.status === (patch.status ?? current.status)
+            ? (previousAdvance ? previousAdvance.colDesde : advance.colDesde) : now;
+          onb = stampOnboardingColumn(onb, column, at, Boolean(advance));
+          if (column.name.trim().toUpperCase() === 'HOJE') onb.hojeAt = now;
+        } else {
+          onb = stampColumn(onb, now, next.setor !== 'onb' && column.name.trim().toUpperCase() === 'HOJE');
+        }
+      }
       const saved = read(await admin.from('tasks').update({ ...update, onb })
         .eq('id', next.id).eq('updated_at', current.updated_at).select('id').maybeSingle());
       if (saved) return;
@@ -205,9 +234,7 @@ export function createStore(client, admin) {
       const details = read(await admin.storage.getBucket('anexos'));
       return ['jpg', 'png', 'webp', 'gif'].every(type => details.allowed_mime_types?.includes(attachmentTypes[type]));
     },
-    async config() {
-      return read(await client.from('board_config').select('data').eq('id', 'board').single()).data;
-    },
+    config,
     saveConfig: ({ tabs, cols, onbCols }) => updateConfig({ tabs, cols, onbCols }),
     saveModelo: ({ maes }) => updateConfig({ onbModelo: { maes } }),
     async addMember(name, foto) {
@@ -229,8 +256,20 @@ export function createStore(client, admin) {
       if (!previous) {
         const payload = { id: next.id, ...fields(next), checklist: next.checklist ?? [] };
         if (next.setor === 'onb') payload.onb = onboarding(next);
-        if (next.setor === 'onbtask') payload.onb = taskOnboarding(next);
-        if (next.status) payload.onb = stampColumn(payload.onb, next.status, next);
+        const now = new Date().toISOString();
+        if (next.setor === 'onbtask') payload.onb = taskOnboarding(next, undefined, undefined, now);
+        if (next.status) {
+          const board = next.setor === 'onb' ? null : await config();
+          const cols = board?.cols ?? [];
+          const today = cols.find(column => column.name.trim().toUpperCase() === 'HOJE');
+          payload.onb = stampColumn(payload.onb, now, today?.id === next.status);
+          const advance = next.setor === 'onbtask' &&
+            sprintAdvancement({ ...payload.onb, status: payload.status }, cols, stageDay(now));
+          if (advance) {
+            payload.status = advance.status;
+            payload.onb = stampOnboardingColumn(payload.onb, cols.find(column => column.id === advance.status), now, true);
+          }
+        }
         read(await client.from('tasks').insert(payload));
       } else {
         const patch = fields(next, previous);
