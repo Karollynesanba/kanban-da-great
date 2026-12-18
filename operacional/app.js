@@ -455,7 +455,12 @@ function completionMark(task,masculine=false,total){
 function columnAge(task,column){
   const since=task.status===column.id?(task.projectedStatus?task.colDesde:cardColumnEnteredAt(task)):undefined;
   const day=dayKey(since);
-  if(!day) return null;
+  if(!day){
+    const created=dayKey(task.createdAt);
+    if(!created) return null;
+    return h("div",{class:"card-column-age",title:exactTime(task.createdAt)},
+      "Criado em "+fmtDate(created));
+  }
   const {age,label}=dayLabel(since);
   const entryDate=task.virtual&&age===1?day.slice(8)+"/"+day.slice(5,7):label;
   return h("div",{class:"card-column-age"+(age>=3?" stale":""),title:exactTime(since)},

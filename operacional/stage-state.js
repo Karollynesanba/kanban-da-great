@@ -102,5 +102,10 @@ export function sprintAdvancement(task, cols, today) {
 export function cardColumnEnteredAt(task) {
   const latest = (task.cardMoves ?? []).filter(event => stageDay(event.at))
     .reduce((last, event) => !last || Date.parse(event.at) > Date.parse(last.at) ? event : last, undefined);
-  return (latest?.cardStatus === task.status ? latest.at : undefined) || task.colDesde || task.etapaDesde || (['done', 'entregue'].includes(task.status) ? task.doneAt : undefined);
+  return [
+    latest?.cardStatus === task.status ? latest.at : undefined,
+    task.colDesde,
+    task.etapaDesde,
+    ['done', 'entregue'].includes(task.status) ? task.doneAt : undefined
+  ].find(value => stageDay(value));
 }
