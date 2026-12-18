@@ -38,7 +38,8 @@ const stage = value => object(value) && uuid(value.id) && text(value.t, 500) &&
   optional(value.hojeAt, timestamp) && optional(value.faseDesde, timestamp) && list(value.itens, 150, subtask);
 const onboardingTask = value => value.setor === 'onbtask'
   ? list(value.maes, 100, stage) && (value.hist == null || list(value.hist, 80, entry =>
-    object(entry) && uuid(entry.id) && text(entry.txt, 4000) && text(entry.at, 40) && text(entry.by, 120)))
+    object(entry) && uuid(entry.id) && text(entry.txt, 4000) && text(entry.at, 40) && text(entry.by, 120) &&
+    optional(entry.stageId, uuid)))
   : value.maes === undefined && value.hist === undefined;
 const actions = {
   listTasksPage: ([start, limit]) => natural(start, 200_000) && natural(limit, 100) && limit >= 1,

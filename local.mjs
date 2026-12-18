@@ -24,7 +24,7 @@ const server = createServer(async (incoming, outgoing) => {
     const url = new URL(`http://${host}:${port}${incoming.url}`);
     const pathname = url.pathname;
     const isOperational = ['/', '/index.html', '/operacional', '/operacional/'].includes(pathname);
-    const script = /^\/operacional\/(?:app|data|config|supabase)\.js$/.test(pathname);
+    const script = /^\/operacional\/(?:app|data|config|supabase|stage-state)\.js$/.test(pathname);
     const exportTemplate = pathname === '/operacional/export-template.html';
     if (incoming.method === 'GET' && (isOperational || script || exportTemplate)) {
       const localPath = isOperational ? './public/operacional/index.html' : './public' + pathname;

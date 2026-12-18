@@ -1,4 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
+import { randomUUID } from 'node:crypto';
+import { stageDay, stageStatus } from './stage-state.js';
 
 const columns = {
   title: 'title', setor: 'setor', cat: 'cat', status: 'status', prio: 'prio', prazo: 'prazo',
@@ -82,12 +84,52 @@ function mergeEntries(base, next, current, merge) {
   });
 }
 
-function taskOnboarding(next, previous = {}, current = {}) {
+const stageStatusLabel = {
+  todo: 'A fazer', today: 'Hoje', doing: 'Em andamento', waiting: 'Aguardando terceiros', done: 'Concluída'
+};
+
+function taskOnboarding(next, previous = {}, current = {}, now = new Date().toISOString()) {
   const maes = mergeEntries(previous.maes ?? [], next.maes, current.maes ?? [], (base, local, remote) => ({
     ...mergeFields(base, local, remote, 'itens'),
     itens: mergeEntries(base.itens ?? [], local.itens, remote.itens, (a, b, c) => mergeFields(a, b, c))
   }));
-  const added = (next.hist ?? []).filter(event => !(previous.hist ?? []).some(old => old.id === event.id));
+  const seen = new Set([...(previous.hist ?? []), ...(current.hist ?? [])].map(event => event.id));
+  const added = (next.hist ?? []).filter(event => !seen.has(event.id)).map(({ stageStatus: _status, ...event }) => event);
+  const baseById = new Map((previous.maes ?? []).map(stage => [stage.id, stage]));
+  const nextById = new Map(next.maes.map(stage => [stage.id, stage]));
+  const currentById = new Map((current.maes ?? []).map(stage => [stage.id, stage]));
+  const today = stageDay(now);
+  for (const stage of maes) {
+    const base = baseById.get(stage.id);
+    const local = nextById.get(stage.id);
+    const remote = currentById.get(stage.id) ?? { itens: [] };
+    const before = stageStatus(remote, today);
+    const newlyPlanned = stage.fase === 'hoje' && local?.fase === 'hoje' &&
+      (base?.fase !== 'hoje' || local.hojeAt !== base.hojeAt);
+    const todayAt = newlyPlanned ? now : remote.hojeAt;
+    if (todayAt) stage.hojeAt = todayAt;
+    else delete stage.hojeAt;
+
+    const after = stageStatus(stage, today);
+    if (after === before) {
+      if (remote.faseDesde) stage.faseDesde = remote.faseDesde;
+      else delete stage.faseDesde;
+      if (remote.doneAt) stage.doneAt = remote.doneAt;
+      else delete stage.doneAt;
+      continue;
+    }
+
+    stage.faseDesde = now;
+    if (after === 'done') stage.doneAt = now;
+    else delete stage.doneAt;
+    const event = added.find(entry => entry.stageId === stage.id ||
+      (!entry.stageId && entry.txt.includes('“' + stage.t + '”') &&
+        /^(moveu a etapa|marcou para hoje|colocou em |tirou de Hoje|concluiu a etapa|reabriu a etapa)/i.test(entry.txt)));
+    const details = { at: now, stageId: stage.id, stageStatus: after };
+    if (event) Object.assign(event, details);
+    else added.unshift({ ...details, id: randomUUID(), by: added[0]?.by ?? 'Quadro',
+      txt: 'moveu a etapa “' + stage.t + '” para ' + stageStatusLabel[after] });
+  }
   const hist = [...new Map([...(current.hist ?? []), ...added].map(event => [event.id, event])).values()]
     .sort((a, b) => b.at.localeCompare(a.at)).slice(0, 80);
   return { ...current, maes, hist };
@@ -122,7 +164,7 @@ export function createStore(client, admin) {
       const update = { ...patch };
       let onb = current.onb ?? {};
       if (next.setor === 'onbtask' && current.setor === 'onbtask') {
-        onb = taskOnboarding(next, previous, onb);
+        onb = taskOnboarding(next, previous, onb, new Date().toISOString());
         const items = onb.maes.flatMap(stage => stage.itens);
         if (items.length && items.every(item => item.done)) update.status = 'done';
       } else if (next.setor === 'onb') {
