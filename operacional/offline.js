@@ -52,6 +52,9 @@ function createOfflineStore(snapshot) {
       const cols = data.board.cols;
       const previousTask = data.tasks[index];
       const previousStatus = previousTask?.status;
+      const activeColumn = cols.find(column => column.name.trim().toUpperCase() === 'EM ANDAMENTO');
+      const recordedStart = previousTask && taskActivityStart(previousTask, activeColumn?.id);
+      const manual = isOnbTask(next) && next.colunaManual && next.colunaManual !== previous?.colunaManual;
       const previousAdvance = isOnbTask(previousTask) && sprintAdvancement(previousTask, cols, today);
       if (index < 0) {
         const task = copy(next);
@@ -71,9 +74,11 @@ function createOfflineStore(snapshot) {
         Object.assign(task, copy(Object.fromEntries(patch)));
       }
       const task = find(next.id);
-      const advance = isOnbTask(task) && sprintAdvancement(task, cols, today);
+      const advance = !manual && isOnbTask(task) && sprintAdvancement(task, cols, today);
+      if (!task.iniciouAt && recordedStart) task.iniciouAt = recordedStart;
+      if (!task.iniciouAt && !advance && task.status === activeColumn?.id) task.iniciouAt = task.colDesde;
       if (advance) Object.assign(task, previousAdvance || advance, { ordem: null });
-      if (isOnbTask(task) && previousStatus && task.status !== previousStatus && task.colDesde) {
+      if (isOnbTask(task) && previousStatus && (task.status !== previousStatus || (manual && previousAdvance)) && task.colDesde) {
         const column = cols.find(column => column.id === task.status);
         const event = { id: uid(), cardStatus: task.status, at: task.colDesde, by: actor?.name || (actor?.memberId && nameOf(actor.memberId)) || myName(),
           txt: 'moveu o cartão para ' + (column?.name ?? task.status) + (advance ? ' automaticamente' : '') };

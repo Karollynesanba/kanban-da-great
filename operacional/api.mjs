@@ -34,8 +34,8 @@ const subtask = item => object(item) && uuid(item.id) && text(item.t, 2000) &&
   optional(item.by, value => text(value, 120)) && optional(item.at, value => text(value, 40));
 const stage = value => object(value) && uuid(value.id) && text(value.t, 500) &&
   optional(value.resp, uuid) && optional(value.prazo, date) &&
-  optional(value.fase, phase => ['hoje', 'andamento', 'aguardando'].includes(phase)) &&
-  optional(value.hojeAt, timestamp) && optional(value.faseDesde, timestamp) && list(value.itens, 150, subtask);
+  optional(value.fase, phase => ['hoje', 'andamento', 'aguardando', 'a-fazer'].includes(phase)) &&
+  optional(value.colunaManual, id) && optional(value.movidaConcluida, flag => typeof flag === 'boolean') && optional(value.hojeAt, timestamp) && optional(value.faseDesde, timestamp) && list(value.itens, 150, subtask);
 const onboardingTask = value => value.setor === 'onbtask'
   ? list(value.maes, 100, stage) && (value.hist == null || list(value.hist, 80, entry =>
     object(entry) && uuid(entry.id) && text(entry.txt, 4000) && text(entry.at, 40) && text(entry.by, 120) &&
@@ -53,7 +53,7 @@ const actions = {
   config: noArgs,
   getTask: oneId,
   saveTask: ([next, previous, actor]) => optional(actor, validActor) && object(next) && id(next.id) && text(next.title, 500) && onboardingTask(next) &&
-    optional(next.hojeAt, timestamp) && optional(next.colDesde, timestamp) &&
+    optional(next.colunaManual, timestamp) && optional(next.hojeAt, timestamp) && optional(next.colDesde, timestamp) &&
     (!previous || (object(previous) && previous.id === next.id && onboardingTask(previous))),
   deleteTask: oneId,
   setTaskPinned: ([taskId, pinned]) => id(taskId) && typeof pinned === 'boolean',

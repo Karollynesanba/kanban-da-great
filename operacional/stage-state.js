@@ -20,8 +20,9 @@ export function effectiveStagePhase(stage, today = stageDay(new Date().toISOStri
 
 export function stageStatus(stage, today = stageDay(new Date().toISOString())) {
   const items = stage.itens ?? [];
-  if (items.length && items.every(item => item.done)) return 'done';
   const phase = effectiveStagePhase(stage, today);
+  if (phase === 'a-fazer') return 'todo';
+  if (!stage.movidaConcluida && items.length && items.every(item => item.done)) return 'done';
   if (phase === 'hoje') return 'today';
   if (phase === 'aguardando') return 'waiting';
   if (phase === 'andamento') return 'doing';
@@ -47,16 +48,16 @@ const stageMovementDestinations = {
   'PARA AGUARDANDO TERCEIROS': 'waiting', 'PARA A FAZER': 'todo', 'PARA CONCLUIDA': 'done'
 };
 
-function lastStageMove(task, stage) {
+function stageMovements(task, stage) {
   const title = normalizeMovementText(stage.t);
   const uniqueTitle = task.maes.filter(item => normalizeMovementText(item.t) === title).length === 1;
-  let latest;
+  const moves = [];
   for (const event of task.hist ?? []) {
     const time = Date.parse(event.at);
-    if (!Number.isFinite(time) || time <= Date.parse(latest?.at)) continue;
+    if (!Number.isFinite(time)) continue;
     if (event.stageId && event.stageId !== stage.id) continue;
     if (event.stageId && Object.hasOwn(event, 'stageStatus')) {
-      if (event.stageStatus) latest = { at: event.at, status: event.stageStatus };
+      if (event.stageStatus) moves.push({ at: event.at, status: event.stageStatus });
       continue;
     }
     const parts = (event.txt ?? '').match(/^(.*?)[“"](.+)[”"](.*)$/);
@@ -65,13 +66,13 @@ function lastStageMove(task, stage) {
     const status = before === 'MOVEU A ETAPA'
       ? stageMovementDestinations[normalizeMovementText(parts[3])]
       : stageMovementPrefixes[before];
-    if (status) latest = { at: event.at, status };
+    if (status) moves.push({ at: event.at, status });
   }
-  return latest;
+  return moves.sort((a, b) => Date.parse(b.at) - Date.parse(a.at));
 }
 
 export function stageEnteredAt(task, stage, status) {
-  const moved = lastStageMove(task, stage);
+  const [moved] = stageMovements(task, stage);
   if (moved?.status === status) return moved.at;
   if (status === 'done' && stageDay(stage.doneAt)) return stage.doneAt;
   if (stageDay(stage.faseDesde)) return stage.faseDesde;
@@ -96,7 +97,32 @@ export function sprintAdvancement(task, cols, today) {
   const doing = cols.find(col => normalizeMovementText(col.name) === 'EM ANDAMENTO');
   if (!doing) return undefined;
   const active = latestActiveStage(task, today);
-  return active && { status: doing.id, colDesde: active.at };
+  if (!active || (task.colunaManual && !(Date.parse(active.at) > Date.parse(task.colunaManual)))) return undefined;
+  return { status: doing.id, colDesde: active.at };
+}
+
+function earliestActivity(values) {
+  return values.filter(value => stageDay(value)).sort((a, b) => Date.parse(a) - Date.parse(b))[0];
+}
+
+export function stageActivityStart(task, stage) {
+  const moves = stageMovements(task, stage).filter(move => move.status === 'doing');
+  const items = stage.itens ?? [];
+  return earliestActivity([stage.iniciouAt, ...moves.map(move => move.at), ...items.map(item => item.at),
+    ...(recordedStagePhase(stage) === 'andamento' && !moves.length ? [stage.faseDesde] : [])]);
+}
+
+export function taskActivityStart(task, activeColumn) {
+  const checked = (task.checklist ?? []).map(item => item.at);
+  const stages = (task.maes ?? []).map(stage => stageActivityStart(task, stage));
+  const moves = (task.cardMoves ?? []).filter(event => event.cardStatus === activeColumn);
+  return earliestActivity([task.iniciouAt, ...checked, ...stages, ...moves.map(move => move.at),
+    ...(task.status === activeColumn && !task.projectedStatus && !task.virtual ? [cardColumnEnteredAt(task)] : [])]);
+}
+
+export function allStageWorkDone(stages) {
+  const items = stages.flatMap(stage => stage.itens);
+  return items.length > 0 && items.every(item => item.done) && !stages.some(stage => stage.movidaConcluida);
 }
 
 export function cardColumnEnteredAt(task) {

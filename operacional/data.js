@@ -9,7 +9,7 @@ const taskKeys = [
   'aguardando', 'desc', 'repetirDias', 'serieId', 'instancia', 'visivelEm', 'checklist', 'insta',
   'pacote', 'time', 'gestor', 'dataEntrada', 'contrato', 'orcamento', 'reuniaoData', 'reuniaoHora',
   'reuniaoStatus', 'pagamento', 'procedimento', 'perfilStatus', 'linkDrive', 'linkTrello', 'maes', 'hist',
-  'hojeAt', 'colDesde', 'fixado'
+  'hojeAt', 'colDesde', 'colunaManual', 'fixado'
 ];
 const compactTask = task => task && Object.fromEntries(taskKeys.map(key => [key, task[key]]));
 

@@ -1,6 +1,6 @@
 import { isDeepStrictEqual } from 'node:util';
 import { randomUUID } from 'node:crypto';
-import { sprintAdvancement, stageDay, stageEnteredAt, stageStatus } from './stage-state.js';
+import { allStageWorkDone, cardColumnEnteredAt, sprintAdvancement, stageActivityStart, stageDay, stageEnteredAt, stageStatus } from './stage-state.js';
 
 const columns = {
   title: 'title', setor: 'setor', cat: 'cat', status: 'status', prio: 'prio', prazo: 'prazo',
@@ -113,7 +113,13 @@ function taskOnboarding(next, previous = {}, current = {}, now = new Date().toIS
     else delete stage.hojeAt;
 
     const after = stageStatus(stage, today);
-    if (after === before) {
+    const recordedStart = stageActivityStart({ ...current, maes: current.maes ?? [] }, remote);
+    const previousItems = new Map((remote.itens ?? []).map(item => [item.id, item]));
+    const newlyChecked = stage.itens.some(item => item.done && !previousItems.get(item.id)?.done);
+    const started = recordedStart || ((after === 'doing' && before !== after) || newlyChecked ? now : undefined);
+    if (started) stage.iniciouAt = started;
+    else delete stage.iniciouAt;
+    if (after === before && stage.colunaManual === remote.colunaManual) {
       const enteredAt = stageEnteredAt({ ...current, maes: current.maes ?? [] }, remote, before);
       if (enteredAt) stage.faseDesde = enteredAt;
       else delete stage.faseDesde;
@@ -179,20 +185,31 @@ export function createStore(client, admin) {
       const now = new Date().toISOString();
       const today = stageDay(now);
       let advance, previousAdvance;
+      const manual = next.setor === 'onbtask' && next.colunaManual && next.colunaManual !== previous?.colunaManual;
       if (next.setor === 'onbtask' && current.setor === 'onbtask') {
         previousAdvance = sprintAdvancement({ ...onb, status: current.status }, cols, today);
+        const wasComplete = allStageWorkDone(onb.maes ?? []);
         onb = taskOnboarding(next, previous, onb, now, actor);
-        const items = onb.maes.flatMap(stage => stage.itens);
-        if (items.length && items.every(item => item.done)) update.status = 'done';
-        else if (current.status === 'done' && !update.status) update.status = cols[0]?.id ?? 'todo';
+        const completed = allStageWorkDone(onb.maes);
+        if (manual) {
+          update.status = next.status;
+          onb.colunaManual = now;
+        } else if (completed && !wasComplete) update.status = 'done';
+        else if (!completed && wasComplete && current.status === 'done') update.status = cols[0]?.id ?? 'todo';
         const candidate = update.status ?? current.status;
-        advance = sprintAdvancement({ ...onb, status: candidate }, cols, today);
+        advance = !manual && sprintAdvancement({ ...onb, status: candidate }, cols, today);
         if (advance) update.status = advance.status;
       } else if (next.setor === 'onb') {
         onb = { ...onb, ...onboarding(next, previous) };
       }
-      if (update.status && update.status !== current.status) {
+      if (update.status && (update.status !== current.status || (manual && previousAdvance))) {
+        const previousColumn = columnFor(current.status, current.setor);
+        if (!onb.iniciouAt && previousColumn.name.trim().toUpperCase() === 'EM ANDAMENTO') {
+          const started = cardColumnEnteredAt({ ...current.onb, status: current.status });
+          if (started) onb.iniciouAt = started;
+        }
         const column = columnFor(update.status, next.setor);
+        if (column.name.trim().toUpperCase() === 'EM ANDAMENTO' && !onb.iniciouAt && !advance) onb.iniciouAt = now;
         if (next.setor === 'onbtask' && current.setor === 'onbtask') {
           const at = advance && current.status === (patch.status ?? current.status)
             ? (previousAdvance ? previousAdvance.colDesde : advance.colDesde) : now;
@@ -272,6 +289,8 @@ export function createStore(client, admin) {
           const cols = board?.cols ?? [];
           const today = cols.find(column => column.name.trim().toUpperCase() === 'HOJE');
           payload.onb = stampColumn(payload.onb, now, today?.id === next.status);
+          if (cols.some(col => col.id === next.status && col.name.trim().toUpperCase() === 'EM ANDAMENTO')) payload.onb.iniciouAt = now;
+          if (next.setor === 'onbtask' && next.colunaManual) payload.onb.colunaManual = now;
           const advance = next.setor === 'onbtask' &&
             sprintAdvancement({ ...payload.onb, status: payload.status }, cols, stageDay(now));
           if (advance) {
@@ -316,7 +335,18 @@ export function createStore(client, admin) {
       const args = { p_task_id: id, p_acao: action };
       if (action === 'adicionar') args.p_texto = item.t;
       else Object.assign(args, { p_indice: index, p_item_id: item.id, p_done: item.done });
-      return rpc('editar_checklist', args);
+      const items = await rpc('editar_checklist', args);
+      if (action === 'marcar' && item.done) {
+        const now = new Date().toISOString();
+        for (let attempt = 0; attempt < 5; attempt++) {
+          const row = read(await client.from('tasks').select('onb,updated_at').eq('id', id).single());
+          if (row.onb?.iniciouAt) break;
+          const saved = read(await admin.from('tasks').update({ onb: { ...row.onb, iniciouAt: now } })
+            .eq('id', id).eq('updated_at', row.updated_at).select('id').maybeSingle());
+          if (saved) break;
+        }
+      }
+      return items;
     },
     reorderCards: (status, onb, ids) => rpc('ordenar_cartoes', { p_status: status, p_onb: onb, p_ids: ids }),
     async comment(id, comment) {

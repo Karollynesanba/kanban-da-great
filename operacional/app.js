@@ -1,5 +1,5 @@
 import { createStore } from "./data.js";
-import { cardColumnEnteredAt, effectiveStagePhase, latestActiveStage, plannedStageDay, recordedStagePhase, sprintAdvancement, stageDay, stageEnteredAt, stageStatus } from "./stage-state.js";
+import { allStageWorkDone, cardColumnEnteredAt, effectiveStagePhase, latestActiveStage, plannedStageDay, recordedStagePhase, sprintAdvancement, stageActivityStart, stageDay, stageEnteredAt, stageStatus, taskActivityStart } from "./stage-state.js";
 const snapshotElement=document.getElementById("exportData");
 const snapshot=snapshotElement?JSON.parse(snapshotElement.textContent):null;
 const offlineShell=snapshot?"<!DOCTYPE html>\n"+document.documentElement.outerHTML:null;
@@ -56,7 +56,7 @@ const clone=o=>JSON.parse(JSON.stringify(o));
 const DEFAULT_CFG={
   tabs:TABS.slice(1).map(([id,name])=>({id,name,cats:SETORES[id].cats.slice()})),
   cols:clone(COLS), onbCols:clone(ONB_COLS)};
-let CFG=clone(DEFAULT_CFG), editingCol=false;
+let CFG=clone(DEFAULT_CFG), editingCol=false, draggingBoardCard=false;
 const isOnbTask=t=>t?.setor==="onbtask";
 const ONBTASK_SETOR="onbtask";
 const defaultStages=[
@@ -328,11 +328,11 @@ const FLOW_EDGES=[
 ];
 function onbStats(t){
   const maes=t.maes||[]; let total=0,done=0,maesOk=0;
-  maes.forEach(m=>{ const n=m.itens.length, d=m.itens.filter(i=>i.done).length; total+=n; done+=d; if(n&&d===n) maesOk++; });
+  maes.forEach(m=>{ const n=m.itens.length, d=m.itens.filter(i=>i.done).length; total+=n; done+=d; if(n&&maeStatus(m)==="done") maesOk++; });
   const td=todayStr();
   const atual=latestActiveStage(t,td)?.stage||maes.find(m=>m.itens.some(i=>!i.done));
   const lateMaes=maes.filter(m=>m.prazo&&m.prazo<td&&m.itens.some(i=>!i.done));
-  return {total,done,maesOk,nMaes:maes.length,atual,lateMaes,complete:total>0&&done===total};
+  return {total,done,maesOk,nMaes:maes.length,atual,lateMaes,complete:allStageWorkDone(maes)};
 }
 
 function normCols(arr,fin,finName){
@@ -455,16 +455,16 @@ function completionMark(task,masculine=false,total){
 function columnAge(task,column){
   const since=task.status===column.id?(task.projectedStatus?task.colDesde:cardColumnEnteredAt(task)):undefined;
   const day=dayKey(since);
-  if(!day){
-    const created=dayKey(task.createdAt);
-    if(!created) return null;
-    return h("div",{class:"card-column-age",title:exactTime(task.createdAt)},
-      "Criado em "+fmtDate(created));
-  }
+  if(!day) return null;
   const {age,label}=dayLabel(since);
   const entryDate=task.virtual&&age===1?day.slice(8)+"/"+day.slice(5,7):label;
   return h("div",{class:"card-column-age"+(age>=3?" stale":""),title:exactTime(since)},
     "Em “"+column.name.toUpperCase()+"” desde "+entryDate+(age>0?" ("+age+(age===1?" dia)":" dias)"):""));
+}
+function activityMark(task){
+  const start=taskActivityStart(task,etapaCols().doing);
+  return h("div",{class:"card-activity-start",title:start&&exactTime(start)},
+    start?"Atividades iniciadas em "+fmtDate(dayKey(start)):"Início das atividades sem registro");
 }
 function passesPeriod(task){
   if(!F.period) return true;
@@ -728,10 +728,10 @@ function wireCard(el,t){
   });
   el.append(remove);
   el.addEventListener("dragstart",e=>{
-    e.dataTransfer.setData("text/plain",t.id); e.dataTransfer.effectAllowed="move"; el.classList.add("dragging");
+    draggingBoardCard=true; e.dataTransfer.setData("text/plain",t.id); e.dataTransfer.effectAllowed="move"; el.classList.add("dragging");
   });
   el.addEventListener("dragend",()=>{
-    el.classList.remove("dragging"); clearCardDropMarks();
+    draggingBoardCard=false; el.classList.remove("dragging"); clearCardDropMarks();
   });
   return el;
 }
@@ -812,7 +812,7 @@ function cardEl(t){
   return wireCard(el,t);
 }
 function renderBoard(){
-  if(editingCol) return;
+  if(editingCol||draggingBoardCard) return;
   const board=$("#board");
   const overview=$("#overview-onboarding");
   const emptySector=$("#sector-empty");
@@ -879,7 +879,8 @@ function etapaCards(displayed){
     const plannedDay=plannedStageDay(m);
     const expiredPlan=recordedStagePhase(m)==="hoje"&&(!plannedDay||plannedDay<today);
     const overdue=Boolean(m.prazo&&m.prazo<today);
-    if((st==="todo"&&!expiredPlan&&!overdue)||(st==="done"&&complete)) return;
+    const column=COLS.find(c=>c.id===m.colunaManual);
+    if((st==="todo"&&!expiredPlan&&!overdue&&!column)||(st==="done"&&complete)) return;
     const n=m.itens.length, dn=m.itens.filter(i=>i.done).length;
     const resps=[...new Set([...respsOf(t),m.resp,...m.itens.map(i=>i.resp)].filter(Boolean))];
     const checkTimes=m.itens.filter(i=>i.done&&i.at).map(i=>i.at).sort();
@@ -895,8 +896,8 @@ function etapaCards(displayed){
       colDesde=dayAfter(m.prazo);
     }
     out.push({virtual:true,id:"v:"+t.id+":"+m.id,parentId:t.id,maeId:m.id,etapaSt:st,ordem:null,
-      title:(mi+1)+". "+m.t,cliente:t.cliente||t.title,desc:"",setor:ONBTASK_SETOR,prio:t.prio,status:map[st],
-      prazo:m.prazo||"",resps,checklist:[],n,dn,hojeAt:m.hojeAt,doneAt,colDesde});
+      title:(mi+1)+". "+m.t,cliente:t.cliente||t.title,desc:"",setor:ONBTASK_SETOR,prio:t.prio,status:column?.id||map[st],
+      prazo:m.prazo||"",resps,checklist:[],n,dn,hojeAt:m.hojeAt,doneAt,colDesde,iniciouAt:stageActivityStart(t,m),customColumn:column?.name});
     });
   });
   return out;
@@ -904,7 +905,7 @@ function etapaCards(displayed){
 function etapaCardEl(v){
   const ds=dueState(v), pct=v.n?Math.round(v.dn/v.n*100):0;
   const el=h("article",{class:"card etapa"+(v.etapaSt==="done"?" done":"")+(ds==="late"?" late":""),"data-id":v.id,draggable:canWrite?"true":"false"},
-    h("div",{class:"meta"},h("span",{class:"kind"},"FILHO · ETAPA"),h("span",{class:"mst "+v.etapaSt},ST_LABEL[v.etapaSt])),
+    h("div",{class:"meta"},h("span",{class:"kind"},"FILHO · ETAPA"),h("span",{class:"mst "+v.etapaSt},v.customColumn||ST_LABEL[v.etapaSt])),
     h("div",{class:"client"},v.cliente),
     h("div",{class:"title"},v.title),
     completionMark(v),
@@ -914,8 +915,8 @@ function etapaCardEl(v){
     cardPeople(v));
   el.append(h("button",{class:"card-open",type:"button","aria-label":"Abrir etapa "+v.title,onclick:()=>openTask(v.parentId,v.maeId)}));
   if(canWrite){
-    el.addEventListener("dragstart",e=>{ e.dataTransfer.setData("text/plain",v.id); e.dataTransfer.effectAllowed="move"; el.classList.add("dragging"); });
-    el.addEventListener("dragend",()=>{ el.classList.remove("dragging"); clearCardDropMarks(); });
+    el.addEventListener("dragstart",e=>{ draggingBoardCard=true; e.dataTransfer.setData("text/plain",v.id); e.dataTransfer.effectAllowed="move"; el.classList.add("dragging"); });
+    el.addEventListener("dragend",()=>{ draggingBoardCard=false; el.classList.remove("dragging"); clearCardDropMarks(); });
   }
   return el;
 }
@@ -925,19 +926,27 @@ function moveEtapa(vid,colId){
   const map=etapaCols(), now=new Date().toISOString(), who=myName();
   const previousStatus=maeStatus(m);
   const log=txt=>{ n.hist=n.hist||[]; n.hist.unshift({id:uid(),at:now,by:who,txt,stageId:m.id,stageStatus:maeStatus(m)}); n.hist.length=Math.min(n.hist.length,80); };
-  if(!Object.values(map).includes(colId)||map[previousStatus]===colId) return;
-  if(colId===map.done){ m.itens.forEach(i=>{ if(!i.done){ i.done=true; i.by=who; i.at=now; } }); m.doneAt=now; m.fase=null; log("concluiu a etapa “"+m.t+"” pelo quadro"); }
-  else {
-    const was=previousStatus==="done";
-    if(was){ m.itens.forEach(i=>{ i.done=false; delete i.by; delete i.at; }); delete m.doneAt; }
-    m.hoje=null;
-    if(colId===map.today){ m.fase="hoje"; m.hojeAt=now; log("moveu a etapa “"+m.t+"” para Hoje"); }
-    else if(colId===map.waiting&&map.waiting!==map.doing){ m.fase="aguardando"; log("moveu a etapa “"+m.t+"” para Aguardando terceiros"); }
-    else if(colId===map.doing){ m.fase="andamento"; log("moveu a etapa “"+m.t+"” para Em andamento"); }
-    else { m.fase=null; log("tirou a etapa “"+m.t+"” de Hoje/Em andamento"); }
+  const column=COLS.find(c=>c.id===colId);
+  if(!column||(m.colunaManual||map[previousStatus])===colId) return;
+  const previousColumn=m.colunaManual;
+  delete m.colunaManual;
+  m.hoje=null;
+  if(colId===map.done){
+    delete m.movidaConcluida;
+    m.itens.forEach(i=>{ if(!i.done){ i.done=true; i.by=who; i.at=now; } });
+    m.doneAt=now; m.fase=null;
+    log("concluiu a etapa “"+m.t+"” pelo quadro");
+  }else{
+    m.movidaConcluida=Boolean(m.itens.length&&m.itens.every(i=>i.done));
+    if(colId===map.today){ m.fase="hoje"; m.hojeAt=now; }
+    else if(colId===map.waiting&&map.waiting!==map.doing) m.fase="aguardando";
+    else if(colId===map.doing) m.fase="andamento";
+    else { m.fase="a-fazer"; m.colunaManual=column.id; }
+    log("moveu a etapa “"+m.t+"” para "+column.name);
   }
   stampStagePhase(m,previousStatus,now);
-  autoStatus(n); n.updatedAt=now;
+  if(m.colunaManual!==previousColumn) m.faseDesde=now;
+  autoStatus(n,prior); n.updatedAt=now;
   void persist(n,prior).then(ok=>{ if(ok) showUndo("Etapa “"+m.t+"” atualizada.",()=>{ const cur=tasks.find(x=>x.id===pid); if(cur) void persist(prior,n); }); });
 }
 function stampStagePhase(stage,previousStatus,now=new Date().toISOString()){
@@ -945,6 +954,7 @@ function stampStagePhase(stage,previousStatus,now=new Date().toISOString()){
   const status=maeStatus(stage);
   if(status===previousStatus) return;
   stage.faseDesde=now;
+  if(status==="doing"&&!stage.iniciouAt) stage.iniciouAt=now;
   if(status==="done") stage.doneAt=now;
   else if(previousStatus==="done") delete stage.doneAt;
 }
@@ -980,6 +990,7 @@ function renderColumns(board,list,sector){
         const completion=completionMark(t);
         if(completion) card.append(completion);
       }
+      card.append(activityMark(t));
       const age=columnAge(t,c);
       if(age) card.append(age);
       body.append(card);
@@ -1007,18 +1018,19 @@ function renderColumns(board,list,sector){
     });
     col.addEventListener("dragleave",e=>{ if(!col.contains(e.relatedTarget)) clearCardDropMarks(); });
     col.addEventListener("drop",e=>{
-      e.preventDefault(); clearCardDropMarks();
+      e.preventDefault(); draggingBoardCard=false; clearCardDropMarks();
       const dragged=e.dataTransfer.getData("text/plain");
       if(!onb&&canWrite&&dragged.startsWith("v:")){ moveEtapa(dragged,c.id); return; }
       const task=tasks.find(t=>t.id===dragged);
       if(!canWrite||!task||isOnb(task)!==onb) return;
+      const shown=(isOnbTask(task)&&sprintAdvancement(task,COLS,todayStr())?.status)||task.status;
       if(!organizationReady){
-        if(task.status!==c.id) moveTask(task.id,c.id,false);
+        if(shown!==c.id) moveTask(task.id,c.id,false);
         return;
       }
       const {node,after}=cardDropTarget(body,e.clientY);
       const reorder=()=>reorderCards(task,c.id,node?.dataset.id,after);
-      if(task.status!==c.id) moveTask(task.id,c.id,false,reorder);
+      if(shown!==c.id) moveTask(task.id,c.id,false,reorder);
       else if(node) void reorder();
     });
     board.append(col);
@@ -1073,29 +1085,35 @@ async function persist(t, base){
         pendingFiles.delete(t.id);
         for(const comment of t.comments||[]) await DB.comment(t.id,comment);
       }
-      await refreshTask(t.id);
+      await refreshTask(t.id,t);
       setStatus("Salvo · "+nowHM()); return true;
     } catch(error){
-      try { await refreshTask(t.id); } catch {
-        if(prior) putTask(prior); else tasks=tasks.filter(x=>x.id!==t.id);
+      try { await refreshTask(t.id,t); } catch {
+        if(tasks.find(x=>x.id===t.id)===t){
+          if(prior) putTask(prior); else tasks=tasks.filter(x=>x.id!==t.id);
+        }
       }
       redrawTasks(); reportError("Falha ao salvar a tarefa.",error); return false;
     }
   });
 }
-async function refreshTask(id){
+async function refreshTask(id,expected){
   const fresh=await DB.getTask(id);
+  if(expected&&tasks.find(task=>task.id===id)!==expected) return fresh;
   if(fresh) putTask(fresh); else { taskEpoch+=1; tasks=tasks.filter(t=>t.id!==id); }
   redrawTasks();
   return fresh;
 }
 function moveTask(id,status,force,after){
   if(!canWrite) return;
-  const t=tasks.find(x=>x.id===id); if(!t||t.status===status) return;
+  const t=tasks.find(x=>x.id===id); if(!t) return;
+  const shown=(isOnbTask(t)&&sprintAdvancement(t,COLS,todayStr())?.status)||t.status;
+  if(shown===status) return;
   const valid=colsFor(isOnb(t)?"onb":"all").some(c=>c.id===status); if(!valid) return;
   if(isOnb(t)&&status==="entregue"&&!force&&pendentes(t).length){ confirmEntrega(t,()=>moveTask(id,status,true,after)); return; }
   const n={...t,status,ordem:null,updatedAt:new Date().toISOString()};
   stampCardColumn(n,n.updatedAt);
+  if(isOnbTask(n)) n.colunaManual=n.updatedAt;
   if(isOnb(t)){
     n.etapaDesde=n.updatedAt;
     if(status==="entregue") n.doneAt=n.etapaDesde; else delete n.doneAt;
@@ -1164,7 +1182,7 @@ function makeCopy(source,suffix){
   const c=clone(source);
   c.copyFrom=source.id; c.id=uid(); c.title=(c.title||"").slice(0,500-suffix.length)+suffix;
   if(c.status==="done") c.status=COLS[0].id;
-  for(const key of ["doneAt","updatedAt","proxGerada","visivelEm","ordem","repetirDias","serieId","instancia","autoHoje","fixado","hojeAt","colDesde"]) delete c[key];
+  for(const key of ["doneAt","updatedAt","proxGerada","visivelEm","ordem","repetirDias","serieId","instancia","autoHoje","fixado","hojeAt","colDesde","colunaManual","iniciouAt"]) delete c[key];
   c.checklist=(c.checklist||[]).map(x=>Object.assign({t:x.t,done:false},x.etapa?{etapa:x.etapa}:{}));
   if(isOnb(c)){ c.status=ONB_COLS[0].id; c.etapaDesde=new Date().toISOString(); }
   if(isOnbTask(c)){
@@ -1318,18 +1336,20 @@ function persistDraft(){
     if(label&&draft?.id===next.id) label.textContent=ok?"Salvo":editingIdentity()?"Falha ao salvar":"Alteração cancelada";
   });
 }
-function autoStatus(d){
+function autoStatus(d,before){
   if(!isOnbTask(d)) return;
-  (d.maes||[]).forEach(m=>{ const full=m.itens.length&&m.itens.every(i=>i.done);
+  (d.maes||[]).forEach(m=>{ const full=maeStatus(m)==="done";
     if(full){ if(!m.doneAt) m.doneAt=new Date().toISOString(); m.fase=null; m.hoje=null; } else if(m.doneAt) delete m.doneAt; });
   const s=onbStats(d);
-  if(s.complete&&d.status!=="done"){ d.status="done"; d.doneAt=new Date().toISOString(); stampCardColumn(d,d.doneAt); banner("Onboarding de "+(d.cliente||d.title)+" concluído e movido para "+(COLS.find(c=>c.id==="done")||{name:"Concluído"}).name+"."); }
-  else if(!s.complete&&d.status==="done"){ d.status=COLS[0].id; stampCardColumn(d); delete d.doneAt; }
+  const wasComplete=before&&allStageWorkDone(before.maes||[]);
+  if(d.colunaManual!==before?.colunaManual) return;
+  if(s.complete&&!wasComplete&&d.status!=="done"){ d.status="done"; d.doneAt=new Date().toISOString(); stampCardColumn(d,d.doneAt); banner("Onboarding de "+(d.cliente||d.title)+" concluído e movido para "+(COLS.find(c=>c.id==="done")||{name:"Concluído"}).name+"."); }
+  else if(!s.complete&&wasComplete&&d.status==="done"){ d.status=COLS[0].id; stampCardColumn(d); delete d.doneAt; }
 
 }
 
 function touch(){
-  if(draft) autoStatus(draft);
+  if(draft) autoStatus(draft,draftBase);
   if(isOnbTask(draft)&&$("#fStatus")) $("#fStatus").value=sprintAdvancement(draft,COLS,todayStr())?.status||draft.status;
   if(draftIsNew||!canWrite) return;
   const label=$("#savedLbl"); if(label) label.textContent="Salvando…";
@@ -1517,6 +1537,7 @@ function renderModal(){
   const shownStatus=(ot&&sprintAdvancement(d,COLS,todayStr())?.status)||d.status;
   const status=bind(h("select",{id:"fStatus"},colsFor(onb?"onb":"all").map(c=>h("option",{value:c.id,selected:shownStatus===c.id},c.name))),"status",()=>{
     stampCardColumn(d);
+    if(ot) d.colunaManual=d.colDesde;
     if(onb){ d.etapaDesde=new Date().toISOString(); if(d.status==="entregue") d.doneAt=d.etapaDesde; else delete d.doneAt; renderCk(); return; }
     if(d.status==="done") d.doneAt=new Date().toISOString(); else delete d.doneAt;
     waitWrap.hidden=d.status!=="waiting";
@@ -1810,7 +1831,7 @@ function renderModal(){
     if(!openMaes.size){ d.maes.filter(m=>maeStatus(m)==="today").forEach(m=>openMaes.add(m.id)); if(!openMaes.size&&st.atual) openMaes.add(st.atual.id); }
     const moveMae=(from,to)=>{ if(to<0||to>=d.maes.length||from===to) return false; const [x]=d.maes.splice(from,1); d.maes.splice(to,0,x); renderMaes(); touch(); return true; };
     d.maes.forEach((mm,mi)=>{
-      const n=mm.itens.length, dn=mm.itens.filter(x=>x.done).length, full=n>0&&dn===n;
+      const n=mm.itens.length, dn=mm.itens.filter(x=>x.done).length, full=maeStatus(mm)==="done";
       const maeMine=!!me&&mm.resp===me;
       const visItens=mm.itens.map((it,ii)=>({it,ii})).filter(({it})=>!soMinhas||maeMine||it.resp===me);
       if(soMinhas&&!visItens.length) return;
@@ -1840,6 +1861,9 @@ function renderModal(){
       visItens.forEach(({it,ii})=>{
         const cb=h("input",{type:"checkbox",checked:it.done,disabled:!canWrite,"aria-label":it.t,onchange:()=>{
           const now=new Date().toISOString(), previous=maeStatus(mm);
+          delete mm.movidaConcluida;
+          if(cb.checked&&!mm.iniciouAt) mm.iniciouAt=now;
+          if(mm.fase==="a-fazer"){ mm.fase=null; delete mm.colunaManual; }
           it.done=cb.checked; if(it.done){ it.by=myName(); it.at=now; } else { delete it.by; delete it.at; }
           stampStagePhase(mm,previous,now);
           logEv((it.done?"concluiu":"reabriu")+" “"+it.t+"” ("+mm.t+")",now,mm.id,previous!==maeStatus(mm)?maeStatus(mm):null); renderMaes(); touch(); }});
@@ -1869,6 +1893,8 @@ function renderModal(){
         let armed=false;
         const allBtn=h("button",{class:"btn small",type:"button",onclick:()=>{
           const snap=snapshot(), to=!full, now=new Date().toISOString(), previous=maeStatus(mm);
+          delete mm.movidaConcluida; delete mm.colunaManual; mm.fase=null;
+          if(to&&!mm.iniciouAt) mm.iniciouAt=now;
           mm.itens.forEach(i=>{ if(i.done!==to){ i.done=to; if(to){ i.by=myName(); i.at=now; } else { delete i.by; delete i.at; } } });
           stampStagePhase(mm,previous,now);
           logEv((to?"concluiu a etapa":"reabriu a etapa")+" “"+mm.t+"”",now,mm.id,maeStatus(mm)); renderMaes(); touch();
@@ -1876,15 +1902,17 @@ function renderModal(){
         const fase=effectiveStagePhase(mm);
         const setFase=f=>{
           const previous=maeStatus(mm), now=new Date().toISOString();
-          mm.hoje=null; mm.fase=fase===f?null:f;
+          mm.hoje=null; delete mm.colunaManual; mm.fase=fase===f?null:f;
+          if(f==="a-fazer"&&mm.fase) mm.colunaManual=etapaCols().todo;
           stampStagePhase(mm,previous,now);
           const action=mm.fase==="aguardando"?"colocou em aguardando terceiros a etapa":
             mm.fase==="hoje"?"marcou para hoje a etapa":
-            mm.fase==="andamento"?"colocou em andamento a etapa":"tirou de Hoje/Em andamento a etapa";
-          logEv(action+" “"+mm.t+"”",now,mm.id,previous!==maeStatus(mm)?maeStatus(mm):null);
+            mm.fase==="andamento"?"colocou em andamento a etapa":mm.fase==="a-fazer"?"moveu a etapa":"tirou de Hoje/Em andamento a etapa";
+          logEv(action+" “"+mm.t+"”"+(mm.fase==="a-fazer"?" para A fazer":""),now,mm.id,previous!==maeStatus(mm)?maeStatus(mm):null);
           renderMaes(); touch();
         };
         const hojeBtn=!full&&h("span",{class:"seg",role:"group","aria-label":"Situação da etapa"},
+          h("button",{type:"button","aria-pressed":String(fase==="a-fazer"),onclick:()=>setFase("a-fazer")},"A fazer"),
           h("button",{type:"button","aria-pressed":String(fase==="hoje"),onclick:()=>setFase("hoje")},"Fazer hoje"),
           h("button",{type:"button","aria-pressed":String(fase==="andamento"),onclick:()=>setFase("andamento")},"Em andamento"),
           h("button",{type:"button","aria-pressed":String(fase==="aguardando"),onclick:()=>setFase("aguardando")},"Aguardando terceiros"));
@@ -2404,7 +2432,7 @@ function refreshOpenTask(){
   const fresh=tasks.find(t=>t.id===draft.id);
   if(!fresh) return;
   const arrays=["comments","anexos","checklist",...(isOnbTask(fresh)?["maes","hist","cardMoves"]:[])];
-  const fields=[...arrays,...(isOnbTask(fresh)?["status","colDesde","doneAt","ordem"]:[])];
+  const fields=[...arrays,...(isOnbTask(fresh)?["status","colDesde","colunaManual","iniciouAt","doneAt","ordem"]:[])];
   const value=key=>arrays.includes(key)?fresh[key]??[]:fresh[key];
   if(fields.every(key=>JSON.stringify(draft[key])===JSON.stringify(value(key)))) return;
   for(const key of fields){
@@ -2417,7 +2445,7 @@ function refreshOpenTask(){
 }
 
 async function synchronizeBoard(initial=false){
-  if(syncing||(!initial&&(document.hidden||editingCol||chains.size||saveTimer))) return;
+  if(syncing||(!initial&&(document.hidden||editingCol||draggingBoardCard||chains.size||saveTimer))) return;
   syncing=true;
   const startedAt=taskEpoch;
   if(initial){ MODE="loading"; setStatus("Carregando quadro…"); render(); }
@@ -2428,7 +2456,7 @@ async function synchronizeBoard(initial=false){
       initial?DB.memberPhotosReady().catch(()=>false):null,
       initial?DB.attachmentImagesReady().catch(()=>false):null
     ]);
-    if(startedAt!==taskEpoch||chains.size||saveTimer) return;
+    if(startedAt!==taskEpoch||draggingBoardCard||chains.size||saveTimer) return;
     const previous=JSON.stringify([tasks,allTeam,CFG,MODELO]);
     tasks=rows; allTeam=members; team=allTeam.filter(m=>m.active);
     applyCfg(config);
