@@ -474,10 +474,12 @@ function completionMark(task,masculine=false,total){
 }
 function columnAge(task,column){
   const since=task.colDesde||task.createdAt;
-  if(!dayKey(since)) return null;
+  const day=dayKey(since);
+  if(!day) return null;
   const {age,label}=dayLabel(since);
+  const entryDate=task.virtual&&age===1?day.slice(8)+"/"+day.slice(5,7):label;
   return h("div",{class:"card-column-age"+(age>=3?" stale":""),title:exactTime(since)},
-    "Em “"+column.name.toUpperCase()+"” desde "+label+(age>0?" ("+age+(age===1?" dia)":" dias)"):""));
+    "Em “"+column.name.toUpperCase()+"” desde "+entryDate+(age>0?" ("+age+(age===1?" dia)":" dias)"):""));
 }
 function passesPeriod(task){
   if(!F.period) return true;
@@ -832,6 +834,31 @@ function etapaCols(){
 function dayAfter(day){
   return day?new Date(Date.parse(day)+864e5).toISOString().slice(0,10):"";
 }
+function lastStageMove(task,stage,status){
+  const title=norm(stage.t);
+  if(task.maes.filter(item=>norm(item.t)===title).length!==1) return undefined;
+  let last;
+  for(const event of task.hist??[]){
+    const parts=(event.txt??"").match(/^(.*?)[“"](.+)[”"](.*)$/);
+    if(!parts||norm(parts[2])!==title||!dayKey(event.at)) continue;
+    const before=norm(parts[1]), after=norm(parts[3]);
+    let movedTo;
+    if(before==="MOVEU A ETAPA"){
+      movedTo={"PARA HOJE":"today","PARA EM ANDAMENTO":"doing","PARA AGUARDANDO TERCEIROS":"waiting"}[after];
+    }else{
+      movedTo={
+        "MARCOU PARA HOJE A ETAPA":"today",
+        "COLOCOU EM ANDAMENTO A ETAPA":"doing",
+        "COLOCOU EM AGUARDANDO TERCEIROS A ETAPA":"waiting",
+        "TIROU DE HOJE/EM ANDAMENTO A ETAPA":"todo",
+        "CONCLUIU A ETAPA":"done",
+        "REABRIU A ETAPA":"todo"
+      }[before];
+    }
+    if(movedTo&&(!last||Date.parse(event.at)>Date.parse(last.at))) last={at:event.at,status:movedTo};
+  }
+  return last?.status===status?last.at:undefined;
+}
 function etapaCards(){
   const map=etapaCols(), out=[], today=todayStr();
   tasks.filter(t=>isOnbTask(t)&&!hiddenFuture(t)).forEach(t=>{
@@ -846,7 +873,10 @@ function etapaCards(){
     const resps=[...new Set([...respsOf(t),m.resp,...m.itens.map(i=>i.resp)].filter(Boolean))];
     const checkTimes=m.itens.filter(i=>i.done&&i.at).map(i=>i.at).sort();
     const doneAt=st==="done"?(m.doneAt||checkTimes.at(-1)):undefined;
-    let colDesde=doneAt||m.faseDesde||(st==="doing"?checkTimes[0]:undefined)||t.createdAt;
+    const movedAt=lastStageMove(t,m,st);
+    const phaseSince=dayKey(m.faseDesde)?m.faseDesde:undefined;
+    const latestMove=[phaseSince,movedAt].filter(Boolean).sort((a,b)=>Date.parse(b)-Date.parse(a))[0];
+    let colDesde=doneAt||latestMove||(st==="doing"?checkTimes[0]:undefined);
     if(st==="today"){
       colDesde=phase==="hoje"?[m.hojeAt,m.faseDesde,m.hoje].find(value=>dayKey(value)===today):today;
     }else if(expiredPlan&&st!=="done"){
@@ -884,11 +914,12 @@ function moveEtapa(vid,colId){
   const [,pid,mid]=vid.split(":"); const t=tasks.find(x=>x.id===pid); if(!t) return;
   const prior=clone(t), n=clone(t), m=(n.maes||[]).find(x=>x.id===mid); if(!m) return;
   const map=etapaCols(), now=new Date().toISOString(), who=myName();
+  const previousStatus=maeStatus(m);
   const log=txt=>{ n.hist=n.hist||[]; n.hist.unshift({id:uid(),at:now,by:who,txt}); n.hist.length=Math.min(n.hist.length,80); };
-  if(![map.today,map.doing,map.waiting,map.done,COLS[0].id].includes(colId)) return;
+  if(!Object.values(map).includes(colId)||map[previousStatus]===colId) return;
   if(colId===map.done){ m.itens.forEach(i=>{ if(!i.done){ i.done=true; i.by=who; i.at=now; } }); m.doneAt=now; m.fase=null; log("concluiu a etapa “"+m.t+"” pelo quadro"); }
   else {
-    const was=maeStatus(m)==="done";
+    const was=previousStatus==="done";
     if(was){ m.itens.forEach(i=>{ i.done=false; delete i.by; delete i.at; }); delete m.doneAt; }
     m.hoje=null;
     if(colId===map.today){ m.fase="hoje"; log("moveu a etapa “"+m.t+"” para Hoje"); }
@@ -896,13 +927,17 @@ function moveEtapa(vid,colId){
     else if(colId===map.doing){ m.fase="andamento"; log("moveu a etapa “"+m.t+"” para Em andamento"); }
     else { m.fase=null; log("tirou a etapa “"+m.t+"” de Hoje/Em andamento"); }
   }
-  stampStagePhase(m,now);
+  stampStagePhase(m,previousStatus,now);
   autoStatus(n); n.updatedAt=now;
   void persist(n,prior).then(ok=>{ if(ok) showUndo("Etapa “"+m.t+"” atualizada.",()=>{ const cur=tasks.find(x=>x.id===pid); if(cur) void persist(prior,n); }); });
 }
-function stampStagePhase(stage,now=new Date().toISOString()){
-  stage.faseDesde=stage.fase?now:null;
-  if(stage.fase==="hoje") stage.hojeAt=now;
+function stampStagePhase(stage,previousStatus,now=new Date().toISOString()){
+  if(stage.fase==="hoje"&&dayKey(stage.hojeAt)!==dayKey(now)) stage.hojeAt=now;
+  const status=maeStatus(stage);
+  if(status===previousStatus) return;
+  stage.faseDesde=now;
+  if(status==="done") stage.doneAt=now;
+  else if(previousStatus==="done") delete stage.doneAt;
 }
 function stampCardColumn(task,now=new Date().toISOString()){
   task.colDesde=now;
@@ -1728,7 +1763,7 @@ function renderModal(){
       stBar.append(h("button",{type:"button",class:"chip","aria-pressed":String(stFil===k),onclick:()=>{ stFil=k; renderMaes(); }},l+" ",h("b",null,n))));
   }
   const mineTog=h("label",{class:"mine-tog"},h("input",{type:"checkbox",onchange:e=>{ soMinhas=e.target.checked; renderMaes(); }}),"Só as minhas");
-  const logEv=txt=>{ d.hist=d.hist||[]; d.hist.unshift({id:uid(),at:new Date().toISOString(),by:myName(),txt}); if(d.hist.length>80) d.hist.length=80; renderHist(); };
+  const logEv=(txt,at=new Date().toISOString())=>{ d.hist=d.hist||[]; d.hist.unshift({id:uid(),at,by:myName(),txt}); if(d.hist.length>80) d.hist.length=80; renderHist(); };
   const snapshot=()=>clone(d.maes);
   const undoTo=snap=>()=>{ if(draft!==d) return; d.maes=snap; renderMaes(); touch(); };
   let maeDrag=null;
@@ -1737,7 +1772,7 @@ function renderModal(){
   maeBox.addEventListener("dragover",e=>{ if(maeDrag===null) return; e.preventDefault(); clearMaeMarks(); const {row,after}=maeTarget(e.clientY); row?.classList.add(after?"ck-after":"ck-before"); });
   maeBox.addEventListener("drop",e=>{ if(maeDrag===null) return; e.preventDefault(); clearMaeMarks(); const {row,after}=maeTarget(e.clientY);
     if(row){ const ids=d.maes.map(m=>m.id); let to=ids.indexOf(row.dataset.m)+Number(after); if(maeDrag<to) to--; const f=maeDrag; maeDrag=null; const [x]=d.maes.splice(f,1); d.maes.splice(to,0,x); renderMaes(); touch(); } maeDrag=null; });
-  const whenTxt=iso=>{ const dt=new Date(iso); return isNaN(dt)?"":dt.toLocaleString("pt-BR",{day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); };
+  const whenTxt=iso=>{ const dt=new Date(iso); return isNaN(dt)?"":dt.toLocaleString("pt-BR",{timeZone:saoPaulo,day:"2-digit",month:"2-digit",hour:"2-digit",minute:"2-digit"}); };
   function renderMaes(){
     d.maes=d.maes||[];
     const st=onbStats(d), td=todayStr();
@@ -1776,8 +1811,10 @@ function renderModal(){
         if(row){ let to=Number(row.dataset.i)+Number(after); if(dragFrom<to) to--; moveItem(dragFrom,to); } dragFrom=null; });
       visItens.forEach(({it,ii})=>{
         const cb=h("input",{type:"checkbox",checked:it.done,disabled:!canWrite,"aria-label":it.t,onchange:()=>{
-          it.done=cb.checked; if(it.done){ it.by=myName(); it.at=new Date().toISOString(); } else { delete it.by; delete it.at; }
-          logEv((it.done?"concluiu":"reabriu")+" “"+it.t+"” ("+mm.t+")"); renderMaes(); touch(); }});
+          const now=new Date().toISOString(), previous=maeStatus(mm);
+          it.done=cb.checked; if(it.done){ it.by=myName(); it.at=now; } else { delete it.by; delete it.at; }
+          stampStagePhase(mm,previous,now);
+          logEv((it.done?"concluiu":"reabriu")+" “"+it.t+"” ("+mm.t+")",now); renderMaes(); touch(); }});
         const handle=canWrite&&!soMinhas&&h("button",{type:"button",class:"ck-h",draggable:"true",title:"Arraste ou use as setas ↑ ↓ para mudar a ordem","aria-label":"Mover subtarefa “"+it.t+"”",
           onkeydown:e=>{ if(!["ArrowUp","ArrowDown"].includes(e.key)) return; e.preventDefault(); const to=ii+(e.key==="ArrowDown"?1:-1);
             if(moveItem(ii,to)) maeBox.querySelector('.mae[data-m="'+mm.id+'"] .ck[data-i="'+to+'"] .ck-h')?.focus(); }},"⋮⋮");
@@ -1785,30 +1822,47 @@ function renderModal(){
         const row=h("div",{class:"ck"+(it.done?" done":"")+(mine?" mine":""),"data-i":ii},handle,cb,
           h("span",{class:"wrap"},h("span",{class:"tx"},it.t),it.done&&it.by?h("small",{class:"who"},"✓ "+it.by+(it.at?" · "+whenTxt(it.at):"")):null),
           ownerPicker(it.resp,"Responsável pela subtarefa “"+it.t+"”",v=>{ it.resp=v; renderMaes(); touch(); }),
-          canWrite&&removeButton("ck-x","Excluir subtarefa “"+it.t+"”",()=>{ const snap=snapshot(); mm.itens.splice(ii,1); logEv("excluiu a subtarefa “"+it.t+"”"); renderMaes(); touch(); showUndo("Subtarefa excluída.",undoTo(snap)); }));
+          canWrite&&removeButton("ck-x","Excluir subtarefa “"+it.t+"”",()=>{
+            const snap=snapshot(), previous=maeStatus(mm), now=new Date().toISOString();
+            mm.itens.splice(ii,1); stampStagePhase(mm,previous,now);
+            logEv("excluiu a subtarefa “"+it.t+"”",now); renderMaes(); touch();
+            showUndo("Subtarefa excluída.",undoTo(snap));
+          }));
         if(handle){ handle.addEventListener("dragstart",e=>{ dragFrom=ii; e.dataTransfer.setData("text/mae",String(ii)); e.dataTransfer.effectAllowed="move"; row.classList.add("dragging"); });
           handle.addEventListener("dragend",()=>{ dragFrom=null; row.classList.remove("dragging"); clearMarks(); }); }
         body.append(row);
       });
       if(canWrite&&!soMinhas){
         const inp=h("input",{placeholder:"Nova subtarefa nesta etapa","aria-label":"Nova subtarefa em "+mm.t});
-        const add=()=>{ const v=inp.value.trim(); if(!v) return; mm.itens.push({id:uid(),t:v,done:false,resp:null}); renderMaes(); touch(); };
+        const add=()=>{ const v=inp.value.trim(); if(!v) return; const previous=maeStatus(mm);
+          mm.itens.push({id:uid(),t:v,done:false,resp:null}); stampStagePhase(mm,previous); renderMaes(); touch(); };
         inp.addEventListener("keydown",e=>{ if(e.key==="Enter"){e.preventDefault();add();} });
         body.append(h("div",{class:"mae-add"},inp,h("button",{class:"btn small",type:"button",onclick:add},"Adicionar")));
         let armed=false;
         const allBtn=h("button",{class:"btn small",type:"button",onclick:()=>{
-          const snap=snapshot(), to=!full, now=new Date().toISOString();
+          const snap=snapshot(), to=!full, now=new Date().toISOString(), previous=maeStatus(mm);
           mm.itens.forEach(i=>{ if(i.done!==to){ i.done=to; if(to){ i.by=myName(); i.at=now; } else { delete i.by; delete i.at; } } });
-          logEv((to?"concluiu a etapa":"reabriu a etapa")+" “"+mm.t+"”"); renderMaes(); touch();
+          stampStagePhase(mm,previous,now);
+          logEv((to?"concluiu a etapa":"reabriu a etapa")+" “"+mm.t+"”",now); renderMaes(); touch();
           showUndo(to?"Etapa marcada como concluída.":"Etapa reaberta.",undoTo(snap)); }},full?"Reabrir etapa":"Concluir etapa inteira");
         const fase=effectiveStagePhase(mm);
-        const setFase=f=>{ mm.hoje=null; mm.fase=fase===f?null:f; stampStagePhase(mm); logEv(mm.fase==="aguardando"?"colocou em aguardando terceiros a etapa “"+mm.t+"”":mm.fase==="hoje"?"marcou para hoje a etapa “"+mm.t+"”":mm.fase==="andamento"?"colocou em andamento a etapa “"+mm.t+"”":"tirou de Hoje/Em andamento a etapa “"+mm.t+"”"); renderMaes(); touch(); };
+        const setFase=f=>{
+          const previous=maeStatus(mm), now=new Date().toISOString();
+          mm.hoje=null; mm.fase=fase===f?null:f;
+          stampStagePhase(mm,previous,now);
+          const action=mm.fase==="aguardando"?"colocou em aguardando terceiros a etapa":
+            mm.fase==="hoje"?"marcou para hoje a etapa":
+            mm.fase==="andamento"?"colocou em andamento a etapa":"tirou de Hoje/Em andamento a etapa";
+          logEv(action+" “"+mm.t+"”",now);
+          renderMaes(); touch();
+        };
         const hojeBtn=!full&&h("span",{class:"seg",role:"group","aria-label":"Situação da etapa"},
           h("button",{type:"button","aria-pressed":String(fase==="hoje"),onclick:()=>setFase("hoje")},"Fazer hoje"),
           h("button",{type:"button","aria-pressed":String(fase==="andamento"),onclick:()=>setFase("andamento")},"Em andamento"),
           h("button",{type:"button","aria-pressed":String(fase==="aguardando"),onclick:()=>setFase("aguardando")},"Aguardando terceiros"));
         const date=h("input",{type:"date",value:mm.prazo||"","aria-label":"Prazo da etapa "+mm.t});
-        date.addEventListener("change",()=>{ mm.prazo=date.value||null; renderMaes(); touch(); });
+        date.addEventListener("change",()=>{ const previous=maeStatus(mm); mm.prazo=date.value||null;
+          stampStagePhase(mm,previous); renderMaes(); touch(); });
         const ren=h("button",{class:"btn ghost small",type:"button",onclick:()=>{
           const ri=h("input",{class:"col-in",value:mm.t,"aria-label":"Nome do card-mãe"});
           const end=ok=>{ if(ok&&ri.value.trim()&&ri.value.trim()!==mm.t){ mm.t=ri.value.trim(); touch(); } renderMaes(); };
