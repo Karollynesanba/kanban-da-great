@@ -401,7 +401,9 @@ let taskEpoch=0;
 let MODE="loading"; // loading | ok | offline
 let tasks=[]; let team=[];
 let view="all";
-const ME_NAME="Visitante";
+let sessionMember=ls("great-op-me")||"";
+let sessionName=ls("great-op-display-name")||"";
+let identityPrompt;
 const F={q:"",resp:"",prio:"",mine:false,late:false,today:false,time:"",pac:"",onbOnly:false,cli:"",stale:"",period:""};
 const F_KEY="great-op-v2-filtros";
 try{ const sv=JSON.parse(localStorage.getItem(F_KEY)||"null"); if(sv&&typeof sv==="object") Object.keys(F).forEach(k=>{ if(k in sv&&typeof sv[k]===typeof F[k]) F[k]=sv[k]; }); }catch(e){}
@@ -488,8 +490,52 @@ function avatar(id){
     ? h("span",{class:"av ph",title:name},h("img",{src:photo,alt:""}))
     : h("span",{class:"av",title:name},initials(name));
 }
-function myEmail(){ return ls("great-op-me") || ""; }
-function myName(){ const e=myEmail(); return (member(e)&&member(e).name)||ME_NAME||"Alguém da equipe"; }
+function myEmail(){ return member(sessionMember)?.active?sessionMember:""; }
+function myName(){ return member(myEmail())?.name||sessionName||"Equipe GREAT"; }
+function rememberIdentity(id,name=""){
+  sessionMember=id;
+  sessionName=name;
+  ls("great-op-me",id);
+  ls("great-op-display-name",name);
+}
+function editingIdentity(){
+  const id=myEmail();
+  if(id) return {memberId:id};
+  return sessionName?{name:sessionName}:null;
+}
+function chooseEditingIdentity(){
+  const current=editingIdentity();
+  if(current) return Promise.resolve(current);
+  if(identityPrompt) return identityPrompt;
+  const select=h("select",{id:"history-member"},h("option",{value:""},"Escolher integrante"),
+    team.map(person=>h("option",{value:person.email},person.name)));
+  const name=h("input",{id:"history-name",maxlength:120,autocomplete:"name",placeholder:"Seu nome",required:true});
+  select.addEventListener("change",()=>{ name.disabled=Boolean(select.value); name.required=!select.value; });
+  const dialog=h("dialog",{class:"identity-dialog","aria-labelledby":"history-identity-title"});
+  const form=h("form",null,h("h3",{id:"history-identity-title"},"Quem está fazendo esta alteração?"),
+    h("p",null,"Escolha seu nome na equipe ou digite seu nome para assinar o Histórico."),
+    team.length>0&&field("Integrante da equipe",select,true,"history-member"),
+    field("Nome para o Histórico",name,true,"history-name"),
+    h("div",{class:"identity-actions"},
+      h("button",{class:"btn",type:"button",onclick:()=>dialog.close()},"Cancelar"),
+      h("button",{class:"btn primary",type:"submit"},"Salvar alteração")));
+  dialog.append(form);
+  form.addEventListener("submit",event=>{
+    event.preventDefault();
+    const typed=name.value.trim().replace(/\s+/g," ");
+    if(!select.value&&!typed){ name.value=""; name.reportValidity(); return; }
+    rememberIdentity(select.value,select.value?"":typed);
+    dialog.close();
+  });
+  identityPrompt=new Promise(resolve=>dialog.addEventListener("close",()=>{
+    dialog.remove();
+    identityPrompt=null;
+    resolve(editingIdentity());
+  },{once:true}));
+  document.body.append(dialog);
+  dialog.showModal();
+  return identityPrompt;
+}
 function uid(){ return crypto.randomUUID(); }
 
 function setStatus(txt,warn){ const s=$("#status"); s.textContent=txt; s.classList.toggle("warn",!!warn); }
@@ -589,7 +635,9 @@ function renderFilters(){
   const sel=$("#fResp"), cur=F.resp; sel.replaceChildren(h("option",{value:""},"Todos os responsáveis"),h("option",{value:"__none"},"Sem responsável"));
   team.forEach(m=>sel.append(h("option",{value:m.email},m.name)));
   sel.value=cur; if(MODE==="ok"&&sel.value!==cur){F.resp="";sel.value="";}
-  const me=$("#meSel"), mcur=myEmail(); me.replaceChildren(h("option",{value:""},"Selecione seu nome"));
+  const me=$("#meSel"), mcur=myEmail()||(sessionName?"__display_name":"");
+  me.replaceChildren(h("option",{value:""},"Selecione seu nome"));
+  if(sessionName) me.append(h("option",{value:"__display_name"},sessionName));
   team.forEach(m=>me.append(h("option",{value:m.email},m.name)));
   me.value=mcur; if(me.value!==mcur) me.value="";
   const vis=tasks.filter(t=>inView(t));
@@ -995,13 +1043,25 @@ function enqueue(id, operation){
   void next.finally(()=>{ if(chains.get(id)===next) chains.delete(id); }).catch(()=>{});
   return next;
 }
-function persist(t, base){
-  if(MODE!=="ok"||!DB||!canWrite) return Promise.resolve(false);
+async function persist(t, base){
+  if(MODE!=="ok"||!DB||!canWrite) return false;
   const prior=base??tasks.find(x=>x.id===t.id);
+  let actor;
+  if(isOnbTask(t)){
+    actor=editingIdentity()||await chooseEditingIdentity();
+    if(!actor) return false;
+    const existing=new Set((prior?.hist||[]).map(event=>event.id));
+    const by=actor.name||nameOf(actor.memberId);
+    for(const event of t.hist||[]) if(!existing.has(event.id)) event.by=by;
+    const previousItems=new Map((prior?.maes||[]).flatMap(stage=>stage.itens).map(item=>[item.id,item]));
+    for(const stage of t.maes||[]) for(const item of stage.itens){
+      if(item.done&&!previousItems.get(item.id)?.done) item.by=by;
+    }
+  }
   putTask(t); redrawTasks();
   return enqueue(t.id,async()=>{
     try {
-      await DB.saveTask(t,prior);
+      await DB.saveTask(t,prior,actor);
       if(!prior){
         if(t.copyFrom) await DB.copyAttachments(t.copyFrom,t.id);
         for(const item of pendingFiles.get(t.id)||[]) await DB.upload(t.id,item.blob,item.name,item.type,item.id);
@@ -1244,10 +1304,13 @@ function persistDraft(){
   const next=clone(draft), before=draftBase;
   draftBase=next;
   void persist(next,before).then(ok=>{
-    if(draft?.id===next.id && !ok && draftBase===next) draftBase=before;
+    if(draft?.id===next.id && !ok && draftBase===next){
+      draftBase=before;
+      if(!editingIdentity()){ refreshOpenTask(); redrawTasks(); }
+    }
     if(ok&&isOnbTask(next)&&draft?.id===next.id&&draftBase===next&&!saveTimer) refreshOpenTask();
     const label=$("#savedLbl");
-    if(label&&draft?.id===next.id) label.textContent=ok?"Salvo":"Falha ao salvar";
+    if(label&&draft?.id===next.id) label.textContent=ok?"Salvo":editingIdentity()?"Falha ao salvar":"Alteração cancelada";
   });
 }
 function autoStatus(d){
@@ -2301,11 +2364,11 @@ $("#fPac").addEventListener("change",e=>{F.pac=e.target.value;render();});
 $("#fMine").addEventListener("click",()=>{ if(!myEmail()){ $("#meSel").focus(); banner("Selecione seu nome em “Você” para ver suas tarefas."); return; } banner(""); F.mine=!F.mine; render(); });
 $("#fLate").addEventListener("click",()=>{F.late=!F.late; if(F.late)F.today=false; render();});
 $("#fToday").addEventListener("click",()=>{F.today=!F.today; if(F.today)F.late=false; render();});
-$("#meSel").addEventListener("change",e=>{ ls("great-op-me",e.target.value); banner(""); render(); });
+$("#meSel").addEventListener("change",e=>{ if(e.target.value!=="__display_name") rememberIdentity(e.target.value); banner(""); render(); });
 $("#vClose").addEventListener("click",closeViewer);
 $("#viewer").addEventListener("click",e=>{ if(e.target.id==="viewer") closeViewer(); });
 $("#scrim").addEventListener("click",e=>{ if(e.target.id==="scrim") closeScrim(); });
-document.addEventListener("keydown",e=>{ if(e.key!=="Escape"||$(".flow-full[open]")) return; if($("#viewer").classList.contains("open")) closeViewer(); else if($("#scrim").classList.contains("open")) closeScrim(); });
+document.addEventListener("keydown",e=>{ if(e.key!=="Escape"||$(".flow-full[open],.identity-dialog[open]")) return; if($("#viewer").classList.contains("open")) closeViewer(); else if($("#scrim").classList.contains("open")) closeScrim(); });
 
 setInterval(()=>{ if(MODE==="ok"&&!$("#scrim").classList.contains("open")) render(); },60000);
 if(new URLSearchParams(location.hash.slice(1)).has("acesso")) history.replaceState(history.state,"",location.pathname+location.search);

@@ -41,6 +41,7 @@ const onboardingTask = value => value.setor === 'onbtask'
     object(entry) && uuid(entry.id) && text(entry.txt, 4000) && text(entry.at, 40) && text(entry.by, 120) &&
     optional(entry.stageId, uuid)))
   : value.maes === undefined && value.hist === undefined;
+const validActor = actor => object(actor) && (uuid(actor.memberId) || (typeof actor.name === 'string' && text(actor.name.trim(), 120)));
 const actions = {
   listTasksPage: ([start, limit]) => natural(start, 200_000) && natural(limit, 100) && limit >= 1,
   listTeam: noArgs,
@@ -51,7 +52,7 @@ const actions = {
     (photo == null || memberPhoto(photo)),
   config: noArgs,
   getTask: oneId,
-  saveTask: ([next, previous]) => object(next) && id(next.id) && text(next.title, 500) && onboardingTask(next) &&
+  saveTask: ([next, previous, actor]) => optional(actor, validActor) && object(next) && id(next.id) && text(next.title, 500) && onboardingTask(next) &&
     optional(next.hojeAt, timestamp) && optional(next.colDesde, timestamp) &&
     (!previous || (object(previous) && previous.id === next.id && onboardingTask(previous))),
   deleteTask: oneId,

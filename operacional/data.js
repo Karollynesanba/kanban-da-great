@@ -43,7 +43,7 @@ export function createStore() {
     config: () => call('config'),
     getTask: id => call('getTask', id),
     exportBoard: () => call('exportBoard'),
-    saveTask: (next, previous) => call('saveTask', compactTask(next), compactTask(previous)),
+    saveTask: (next, previous, actor) => call('saveTask', compactTask(next), compactTask(previous), actor),
     async listTasks() {
       const items = [];
       const pageSize = 75;

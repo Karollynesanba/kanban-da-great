@@ -88,13 +88,15 @@ const stageStatusLabel = {
   todo: 'A fazer', today: 'Hoje', doing: 'Em andamento', waiting: 'Aguardando terceiros', done: 'Concluída'
 };
 
-function taskOnboarding(next, previous = {}, current = {}, now = new Date().toISOString()) {
+function taskOnboarding(next, previous = {}, current = {}, now = new Date().toISOString(), actor) {
   const maes = mergeEntries(previous.maes ?? [], next.maes, current.maes ?? [], (base, local, remote) => ({
     ...mergeFields(base, local, remote, 'itens'),
     itens: mergeEntries(base.itens ?? [], local.itens, remote.itens, (a, b, c) => mergeFields(a, b, c))
   }));
   const seen = new Set([...(previous.hist ?? []), ...(current.hist ?? [])].map(event => event.id));
-  const added = (next.hist ?? []).filter(event => !seen.has(event.id)).map(({ stageStatus: _stageStatus, cardStatus: _cardStatus, ...event }) => ({ ...event, ...(event.stageId ? { stageStatus: null } : {}) }));
+  const added = (next.hist ?? []).filter(event => !seen.has(event.id)).map(({ stageStatus: _stageStatus, cardStatus: _cardStatus, ...event }) => ({
+    ...event, ...(actor ? { by: actor } : {}), ...(event.stageId ? { stageStatus: null } : {})
+  }));
   const baseById = new Map((previous.maes ?? []).map(stage => [stage.id, stage]));
   const nextById = new Map(next.maes.map(stage => [stage.id, stage]));
   const currentById = new Map((current.maes ?? []).map(stage => [stage.id, stage]));
@@ -128,7 +130,7 @@ function taskOnboarding(next, previous = {}, current = {}, now = new Date().toIS
       (entry.stageId === stage.id || (!entry.stageId && entry.txt.includes('“' + stage.t + '”'))));
     const details = { at: now, stageId: stage.id, stageStatus: after };
     if (event) Object.assign(event, details);
-    else added.unshift({ ...details, id: randomUUID(), by: added[0]?.by ?? 'Quadro',
+    else added.unshift({ ...details, id: randomUUID(), by: actor ?? added[0]?.by ?? 'Quadro',
       txt: 'moveu a etapa “' + stage.t + '” para ' + stageStatusLabel[after] });
   }
   const hist = [...new Map([...(current.hist ?? []), ...added].map(event => [event.id, event])).values()]
@@ -140,10 +142,10 @@ function stampColumn(data, now, isToday) {
   return { ...data, colDesde: now, ...(isToday ? { hojeAt: now } : {}) };
 }
 
-function stampOnboardingColumn(data, column, at, automatically) {
+function stampOnboardingColumn(data, column, at, automatically, actor) {
   if (!at) return { ...data, colDesde: null };
   const latest = data.hist.find(event => event.at === at);
-  const movement = { id: randomUUID(), at, cardStatus: column.id, by: latest?.by ?? 'Quadro',
+  const movement = { id: randomUUID(), at, cardStatus: column.id, by: (automatically && latest?.by) || actor || 'Quadro',
     txt: 'moveu o cartão para ' + column.name + (automatically ? ' automaticamente' : '') };
   return { ...data, cardMoves: [movement, ...(data.cardMoves ?? [])], colDesde: at };
 }
@@ -165,7 +167,7 @@ export function createStore(client, admin) {
     throw new Error('O quadro mudou durante a gravação.');
   }
   const config = async () => read(await client.from('board_config').select('data').eq('id', 'board').single()).data;
-  async function updateTaskWithMetadata(next, previous, patch) {
+  async function updateTaskWithMetadata(next, previous, patch, actor) {
     const board = await config();
     const cols = board?.cols ?? [];
     const columnFor = (status, setor) => (setor === 'onb' ? board?.onbCols ?? [] : cols)
@@ -179,7 +181,7 @@ export function createStore(client, admin) {
       let advance, previousAdvance;
       if (next.setor === 'onbtask' && current.setor === 'onbtask') {
         previousAdvance = sprintAdvancement({ ...onb, status: current.status }, cols, today);
-        onb = taskOnboarding(next, previous, onb, now);
+        onb = taskOnboarding(next, previous, onb, now, actor);
         const items = onb.maes.flatMap(stage => stage.itens);
         if (items.length && items.every(item => item.done)) update.status = 'done';
         else if (current.status === 'done' && !update.status) update.status = cols[0]?.id ?? 'todo';
@@ -194,7 +196,7 @@ export function createStore(client, admin) {
         if (next.setor === 'onbtask' && current.setor === 'onbtask') {
           const at = advance && current.status === (patch.status ?? current.status)
             ? (previousAdvance ? previousAdvance.colDesde : advance.colDesde) : now;
-          onb = stampOnboardingColumn(onb, column, at, Boolean(advance));
+          onb = stampOnboardingColumn(onb, column, at, Boolean(advance), at === now ? actor : undefined);
           if (column.name.trim().toUpperCase() === 'HOJE') onb.hojeAt = now;
         } else {
           onb = stampColumn(onb, now, next.setor !== 'onb' && column.name.trim().toUpperCase() === 'HOJE');
@@ -205,6 +207,12 @@ export function createStore(client, admin) {
       if (saved) return;
     }
     throw new Error('O cartão mudou durante a gravação.');
+  }
+  async function resolveActor(identity) {
+    if (!identity) return undefined;
+    if (!identity.memberId) return identity.name.trim().replace(/\s+/g, ' ');
+    const person = read(await client.from('team_members').select('nome').eq('id', identity.memberId).maybeSingle());
+    return person?.nome;
   }
   return {
     async listTasksPage(start, limit) {
@@ -252,12 +260,13 @@ export function createStore(client, admin) {
     async setMemberPhoto(id, foto) {
       read(await client.from('team_members').update({ foto }).eq('id', id).select('id').single());
     },
-    async saveTask(next, previous) {
+    async saveTask(next, previous, identity) {
+      const actor = next.setor === 'onbtask' ? await resolveActor(identity) : undefined;
       if (!previous) {
         const payload = { id: next.id, ...fields(next), checklist: next.checklist ?? [] };
         if (next.setor === 'onb') payload.onb = onboarding(next);
         const now = new Date().toISOString();
-        if (next.setor === 'onbtask') payload.onb = taskOnboarding(next, undefined, undefined, now);
+        if (next.setor === 'onbtask') payload.onb = taskOnboarding(next, undefined, undefined, now, actor);
         if (next.status) {
           const board = next.setor === 'onb' ? null : await config();
           const cols = board?.cols ?? [];
@@ -267,14 +276,14 @@ export function createStore(client, admin) {
             sprintAdvancement({ ...payload.onb, status: payload.status }, cols, stageDay(now));
           if (advance) {
             payload.status = advance.status;
-            payload.onb = stampOnboardingColumn(payload.onb, cols.find(column => column.id === advance.status), now, true);
+            payload.onb = stampOnboardingColumn(payload.onb, cols.find(column => column.id === advance.status), now, true, actor);
           }
         }
         read(await client.from('tasks').insert(payload));
       } else {
         const patch = fields(next, previous);
         if (next.setor === 'onbtask' || patch.status !== undefined) {
-          await updateTaskWithMetadata(next, previous, patch);
+          await updateTaskWithMetadata(next, previous, patch, actor);
           return getTask(next.id);
         }
         if (Object.keys(patch).length) {

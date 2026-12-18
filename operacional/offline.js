@@ -46,7 +46,7 @@ function createOfflineStore(snapshot) {
     },
     removeMember: async id => { getMember(id).active = false; save(); },
     setMemberPhoto: async (id, foto) => { getMember(id).foto = foto; save(); },
-    saveTask: async (next, previous) => {
+    saveTask: async (next, previous, actor) => {
       const index = data.tasks.findIndex(task => task.id === next.id);
       const today = stageDay(new Date().toISOString());
       const cols = data.board.cols;
@@ -75,7 +75,7 @@ function createOfflineStore(snapshot) {
       if (advance) Object.assign(task, previousAdvance || advance, { ordem: null });
       if (isOnbTask(task) && previousStatus && task.status !== previousStatus && task.colDesde) {
         const column = cols.find(column => column.id === task.status);
-        const event = { id: uid(), cardStatus: task.status, at: task.colDesde, by: myName(),
+        const event = { id: uid(), cardStatus: task.status, at: task.colDesde, by: actor?.name || (actor?.memberId && nameOf(actor.memberId)) || myName(),
           txt: 'moveu o cartão para ' + (column?.name ?? task.status) + (advance ? ' automaticamente' : '') };
         task.cardMoves = [event, ...(task.cardMoves ?? [])];
       }
